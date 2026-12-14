@@ -32,6 +32,7 @@ model Store {
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   members            StoreMember[]
+  products           Product[]
 
   @@map("store")
   @@schema("app")
@@ -44,5 +45,42 @@ model StoreMember {
 
   @@index([storeId])
   @@map("store_member")
+  @@schema("app")
+}
+
+// Names are unique without case: per store for products, and per product among
+// the active variants. Prisma cannot describe those indexes.
+model Product {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId        String           @map("store_id") @db.Uuid
+  name           String
+  description    String?
+  leadDays       Int              @map("lead_days")
+  allowsDelivery Boolean          @map("allows_delivery")
+  agendaWeight   Int              @default(1) @map("agenda_weight")
+  active         Boolean          @default(true)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  store          Store            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  variants       ProductVariant[]
+
+  @@unique([storeId, id])
+  @@map("product")
+  @@schema("app")
+}
+
+// The price always lives here. A product without variations has a single active
+// variant, without a name.
+model ProductVariant {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId    String  @map("store_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  name       String?
+  priceCents Int     @map("price_cents")
+  active     Boolean @default(true)
+  product    Product @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Restrict)
+
+  @@index([storeId, productId])
+  @@map("product_variant")
   @@schema("app")
 }

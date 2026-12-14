@@ -39,6 +39,7 @@ const newPrismaClient = (message) => ({
 // methods accept SQL built from text, so no other file in src/ can use them.
 const UNSAFE_SQL = "RawUnsafe";
 const CONTEXT_SQL = String.raw`set_config|\bapp"?\s*\.\s*"?(user|store)_id\b`;
+const useSqlTag = "Use the Prisma.sql`...` form, with the values in ${}.";
 const rawSql = [
   [`Identifier[name=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
   [`Literal[value=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
@@ -48,6 +49,28 @@ const rawSql = [
   ],
   [`Literal[value=/${CONTEXT_SQL}/i]`, useWithStore],
   [`TemplateElement[value.raw=/${CONTEXT_SQL}/i]`, useWithStore],
+  // These Prisma helpers also turn text into SQL. The objects are not checked by
+  // name, because an import can rename them. Only String.raw is harmless.
+  ["MemberExpression[property.name='raw'][object.name!='String']", useSqlTag],
+  ["MemberExpression[property.name='Sql']", useSqlTag],
+  [
+    "MemberExpression[property.name='sql']:not(TaggedTemplateExpression > .tag)",
+    useSqlTag,
+  ],
+  [
+    "MemberExpression[computed=true] > Literal[value=/^(raw|sql)$/i]",
+    useSqlTag,
+  ],
+  [
+    "MemberExpression[computed=true] TemplateElement[value.raw=/^(raw|sql)$/i]",
+    useSqlTag,
+  ],
+  ["ObjectPattern > Property[key.name=/^(raw|sql)$/i]", useSqlTag],
+  // Only Prisma.join has more than one argument, and they are SQL text.
+  [
+    "CallExpression[callee.property.name='join'][arguments.length>1]",
+    useSqlTag,
+  ],
 ].map(([selector, message]) => ({ selector, message }));
 
 // src/server can use the generated types and helpers, but only db.ts can use the
