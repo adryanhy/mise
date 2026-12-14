@@ -35,12 +35,35 @@ const newPrismaClient = (message) => ({
   message,
 });
 
+// Only with-store.ts sets the context that row level security reads. The unsafe
+// methods accept SQL built from text, so no other file in src/ can use them.
+const UNSAFE_SQL = "RawUnsafe";
+const CONTEXT_SQL = String.raw`set_config|\bapp"?\s*\.\s*"?(user|store)_id\b`;
+const rawSql = [
+  [`Identifier[name=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
+  [`Literal[value=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
+  [
+    `TemplateElement[value.raw=/${UNSAFE_SQL}/]`,
+    "Use $queryRaw or $executeRaw.",
+  ],
+  [`Literal[value=/${CONTEXT_SQL}/i]`, useWithStore],
+  [`TemplateElement[value.raw=/${CONTEXT_SQL}/i]`, useWithStore],
+].map(([selector, message]) => ({ selector, message }));
+
 // src/server can use the generated types and helpers, but only db.ts can use the
 // client class and the packages that open a connection.
 const connectionPatterns = [
   { regex: GENERATED_INTERNAL, message: onlyDb },
   { regex: GENERATED, importNames: ["PrismaClient"], message: onlyDb },
   { regex: DB_PACKAGE, message: onlyDb },
+];
+
+const serverSyntax = [
+  dynamicImport(onlyWithStore, DB_FROM_SERVER),
+  dynamicImport(onlyDb, GENERATED),
+  dynamicImport(onlyDb, DB_PACKAGE),
+  literalSource,
+  newPrismaClient(onlyDb),
 ];
 
 export default defineConfig([
@@ -69,6 +92,7 @@ export default defineConfig([
         dynamicImport(useWithStore, DB_PACKAGE),
         literalSource,
         newPrismaClient(useWithStore),
+        ...rawSql,
       ],
     },
   },
@@ -89,20 +113,18 @@ export default defineConfig([
           ],
         },
       ],
-      "no-restricted-syntax": [
-        "error",
-        dynamicImport(onlyWithStore, DB_FROM_SERVER),
-        dynamicImport(onlyDb, GENERATED),
-        dynamicImport(onlyDb, DB_PACKAGE),
-        literalSource,
-        newPrismaClient(onlyDb),
-      ],
+      "no-restricted-syntax": ["error", ...serverSyntax, ...rawSql],
     },
+  },
+  {
+    files: ["src/server/db.ts"],
+    rules: { "no-restricted-syntax": ["error", ...rawSql] },
   },
   {
     files: ["src/server/with-store.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: connectionPatterns }],
+      "no-restricted-syntax": ["error", ...serverSyntax],
     },
   },
   globalIgnores([

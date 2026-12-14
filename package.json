@@ -18,11 +18,16 @@
     "test:integration": "vitest run --project integration",
     "db:migrate": "prisma migrate deploy",
     "db:runtime-login": "node prisma/enable-runtime-login.ts",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "auth:start": "supabase start",
+    "auth:stop": "supabase stop",
+    "user:create": "node scripts/create-store-user.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -37,6 +42,7 @@
     "eslint-config-next": "16.5.1",
     "prettier": "3.10.3",
     "prisma": "7.10.1",
+    "supabase": "3.6.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
