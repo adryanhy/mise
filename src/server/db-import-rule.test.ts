@@ -160,7 +160,10 @@ describe("database access rules", () => {
       "src/server/example.test.ts",
       'import { it } from "vitest"; it("a", () => {});',
     ],
-    [SERVER, 'import { Prisma } from "@/generated/prisma/client"; Prisma.sql;'],
+    [
+      SERVER,
+      'import { Prisma } from "@/generated/prisma/client"; Prisma.sql`SELECT 1`;',
+    ],
     [PAGE, 'await import("@/server/with-store");'],
     [PAGE, 'await import("@/lib/env");'],
     [PAGE, 'import { feedback } from "@/lib/feedback"; feedback();'],

@@ -83,9 +83,9 @@ O build não precisa de banco nem de segredos.
 - A aplicação usa o papel `app_runtime`, que não é dono das tabelas e não cria nem apaga lojas.
 - A migração cria `app_runtime` sem login. O comando `npm run db:runtime-login` libera o login com a senha de `DATABASE_URL`. Ele e o `npm run db:seed` só funcionam em banco local.
 - Migrações e operações administrativas usam outro papel, que precisa de `BYPASSRLS` ou de superusuário para alcançar os dados.
-- No código, use sempre `withUserStore`, de `src/server/with-store.ts`, para acessar dados de loja. Ele recusa a conexão se o papel não for `app_runtime` se tiver privilégios extras ou se for dono de algum objeto do banco. Só esse arquivo pode importar `db.ts`.
-
-- Em `src/`, só `with-store.ts` pode usar `set_config`, `$queryRawUnsafe` e `$executeRawUnsafe`. O lint recusa o resto.
+- No código, use sempre `withUserStore`, de `src/server/with-store.ts`, para acessar dados de loja. Ele recusa a conexão se o papel não for `app_runtime`, se tiver privilégios extras ou se for dono de algum objeto do banco. Só esse arquivo pode importar `db.ts`.
+- Em `src/`, só `with-store.ts` pode usar `set_config`, `$queryRawUnsafe`, `$executeRawUnsafe`, `Prisma.raw` e `Prisma.sql` chamado como função. O lint recusa o resto. A forma ``Prisma.sql`...` `` continua permitida.
+- Produtos e preços passam só por `src/server/catalog/products.ts`. Nada é apagado: produtos e variações são desativados.
 
 ## Login e sessão
 
