@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+src/generated/
+
+# test output
+coverage/
+
+# environment
+.env*
+!.env.example
+
+# logs and OS files
+*.log
+.DS_Store
