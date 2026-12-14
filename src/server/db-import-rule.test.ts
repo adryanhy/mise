@@ -9,6 +9,7 @@ const WITH_STORE = "src/server/with-store.ts";
 
 const IMPORTS = "no-restricted-imports";
 const SYNTAX = "no-restricted-syntax";
+const UNDECLARED = "import/no-extraneous-dependencies";
 
 async function lint(filePath: string, code: string) {
   const [result] = await eslint.lintText(`${code}\n`, { filePath });
@@ -67,6 +68,25 @@ describe("database access rules", () => {
       'import { PrismaClient as Db } from "@prisma/client"; new Db();',
     ],
     [SYNTAX, PAGE, 'await import("@prisma/client");'],
+    // Internal files of the generated client
+    ...[SERVER, WITH_STORE].flatMap((filePath) => [
+      [
+        IMPORTS,
+        filePath,
+        'import { getPrismaClientClass } from "@/generated/prisma/internal/class"; getPrismaClientClass();',
+      ],
+      [
+        IMPORTS,
+        filePath,
+        'import { getPrismaClientClass } from "../generated/prisma/internal/class.ts"; getPrismaClientClass();',
+      ],
+    ]),
+    [IMPORTS, SERVER, 'export * from "@/generated/prisma/client";'],
+    // Transitive packages, such as other database drivers
+    ...[PAGE, SERVER, WITH_STORE].flatMap((filePath) => [
+      [UNDECLARED, filePath, 'import Pool from "pg-pool"; new Pool();'],
+      [UNDECLARED, filePath, 'await import("postgres");'],
+    ]),
     // Packages that open a connection
     ...[PAGE, SERVER, WITH_STORE].flatMap((filePath) => [
       [
@@ -116,7 +136,7 @@ describe("database access rules", () => {
     [SYNTAX, SERVER, "new PrismaClient();"],
     [SYNTAX, WITH_STORE, "new PrismaClient();"],
   ])("%s rejects in %s: %s", async (rule, filePath, code) => {
-    expect(await lint(filePath, code)).toEqual([rule]);
+    expect(await lint(filePath, code)).toContain(rule);
   });
 
   it.each([
@@ -131,6 +151,15 @@ describe("database access rules", () => {
       'import { PrismaPg } from "@prisma/adapter-pg"; new PrismaPg({});',
     ],
     [SERVER, 'import { page } from "./pg-page"; page();'],
+    [SERVER, 'import "server-only"; import { z } from "zod"; z.string();'],
+    [
+      SERVER,
+      'import type { Store } from "@/generated/prisma/client"; export type S = Store;',
+    ],
+    [
+      "src/server/example.test.ts",
+      'import { it } from "vitest"; it("a", () => {});',
+    ],
     [SERVER, 'import { Prisma } from "@/generated/prisma/client"; Prisma.sql;'],
     [PAGE, 'await import("@/server/with-store");'],
     [PAGE, 'await import("@/lib/env");'],
@@ -144,5 +173,6 @@ describe("database access rules", () => {
     const found = await lint(filePath, code);
     expect(found).not.toContain(IMPORTS);
     expect(found).not.toContain(SYNTAX);
+    expect(found).not.toContain(UNDECLARED);
   });
 }, 30_000);

@@ -7,6 +7,7 @@ import nextTs from "eslint-config-next/typescript";
 const DB_FROM_OUTSIDE = String.raw`(^|\/)server\/(.*\/)?db(\.\w+)?$`;
 const DB_FROM_SERVER = String.raw`^(@|\.{1,2})\/(.*\/)?db(\.\w+)?$`;
 const GENERATED = String.raw`^(@|\.{1,2})\/(.*\/)?generated(\/|$)`;
+const GENERATED_INTERNAL = String.raw`^(@|\.{1,2})\/(.*\/)?generated(\/(?!prisma\/client(\.ts)?$)|$)`;
 const DB_PACKAGE = String.raw`^(@prisma\/(client|adapter-pg)|pg)(\/|$)`;
 
 const useWithStore = "Use withUserStore from src/server/with-store.ts.";
@@ -37,6 +38,7 @@ const newPrismaClient = (message) => ({
 // src/server can use the generated types and helpers, but only db.ts can use the
 // client class and the packages that open a connection.
 const connectionPatterns = [
+  { regex: GENERATED_INTERNAL, message: onlyDb },
   { regex: GENERATED, importNames: ["PrismaClient"], message: onlyDb },
   { regex: DB_PACKAGE, message: onlyDb },
 ];
@@ -69,6 +71,10 @@ export default defineConfig([
         newPrismaClient(useWithStore),
       ],
     },
+  },
+  {
+    files: ["src/**"],
+    rules: { "import/no-extraneous-dependencies": "error" },
   },
   {
     files: ["src/server/**"],
