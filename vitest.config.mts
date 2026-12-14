@@ -28,6 +28,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "integration",
+          // The files share one database server, and some tests change a role.
+          fileParallelism: false,
           include: ["tests/integration/**/*.test.ts"],
         },
       },

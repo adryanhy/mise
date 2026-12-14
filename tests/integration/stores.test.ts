@@ -192,6 +192,8 @@ describe("connection guard", () => {
     }
   });
 
+  // These change the role for the whole server, so test files do not run in
+  // parallel (see vitest.config.mts).
   it.each([
     [
       "SUPERUSER",
@@ -203,7 +205,27 @@ describe("connection guard", () => {
       () => admin.$executeRaw`ALTER ROLE app_runtime BYPASSRLS`,
       () => admin.$executeRaw`ALTER ROLE app_runtime NOBYPASSRLS`,
     ],
-  ])("refuses app_runtime with %s", async (_attribute, grant, revoke) => {
+    [
+      "CREATEROLE",
+      () => admin.$executeRaw`ALTER ROLE app_runtime CREATEROLE`,
+      () => admin.$executeRaw`ALTER ROLE app_runtime NOCREATEROLE`,
+    ],
+    [
+      "CREATEDB",
+      () => admin.$executeRaw`ALTER ROLE app_runtime CREATEDB`,
+      () => admin.$executeRaw`ALTER ROLE app_runtime NOCREATEDB`,
+    ],
+    [
+      "REPLICATION",
+      () => admin.$executeRaw`ALTER ROLE app_runtime REPLICATION`,
+      () => admin.$executeRaw`ALTER ROLE app_runtime NOREPLICATION`,
+    ],
+    [
+      "membership in another role",
+      () => admin.$executeRaw`GRANT pg_read_all_data TO app_runtime`,
+      () => admin.$executeRaw`REVOKE pg_read_all_data FROM app_runtime`,
+    ],
+  ])("refuses app_runtime with %s", async (_privilege, grant, revoke) => {
     try {
       await grant();
       await expectRefusal();

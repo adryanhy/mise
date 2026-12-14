@@ -11,15 +11,13 @@ export class StoreAccessError extends Error {
   }
 }
 
-/** The connection role would bypass row level security. */
+/** The connection role could bypass row level security. */
 export class UnsafeDatabaseRoleError extends Error {
   constructor() {
-    super("The database role must be app_runtime, without elevated attributes");
+    super("The database role must be app_runtime, without extra privileges");
     this.name = "UnsafeDatabaseRoleError";
   }
 }
-
-type RoleRow = { role: string; rolsuper: boolean; rolbypassrls: boolean };
 
 /**
  * The only way to reach store data. Row level security limits every query in
@@ -33,15 +31,18 @@ export async function withUserStore<T>(
   return getDb().$transaction(async (tx) => {
     // Checked in the database on every transaction: the user name in the URL can
     // differ behind a pooler, and a cached result could be about another role.
-    const [role] = await tx.$queryRaw<RoleRow[]>`
+    const [role] = await tx.$queryRaw<{ safe: boolean }[]>`
       SELECT set_config('app.user_id', ${userId}, true),
-             rolname::text AS role, rolsuper, rolbypassrls
+             rolname = 'app_runtime'
+               AND NOT (rolsuper OR rolbypassrls OR rolcreaterole
+                        OR rolcreatedb OR rolreplication)
+               AND NOT EXISTS (
+                 SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid
+               ) AS safe
       FROM pg_roles
       WHERE rolname = current_user
     `;
-    if (role?.role !== "app_runtime" || role.rolsuper || role.rolbypassrls) {
-      throw new UnsafeDatabaseRoleError();
-    }
+    if (!role?.safe) throw new UnsafeDatabaseRoleError();
 
     const member = await tx.storeMember.findUnique({
       where: { userId },
