@@ -217,6 +217,23 @@ describe("without a login", () => {
   });
 });
 
+describe("security headers", () => {
+  it.each([
+    ["/login", 200],
+    ["/", 307],
+    ["/api/health", 200],
+    ["/favicon.ico", 404],
+  ])("no site can put %s in a frame", async (path, status) => {
+    const response = await fetch(origin + path, { redirect: "manual" });
+
+    expect(response.status).toBe(status);
+    expect(response.headers.get("content-security-policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
 describe("login", () => {
   it.each(["A", "B"])("shows only the own store to user %s", async (which) => {
     const [own, other] =
