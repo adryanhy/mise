@@ -19,6 +19,8 @@ CREATE TABLE "app"."store" (
     CONSTRAINT "store_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "store_name_length" CHECK (char_length("name") BETWEEN 1 AND 80),
     CONSTRAINT "store_pix_key_pair" CHECK (("pix_key" IS NULL) = ("pix_key_type" IS NULL)),
+    -- 77 is the longest key that the Pix directory (DICT) of the Central Bank accepts.
+    CONSTRAINT "store_pix_key_length" CHECK (char_length("pix_key") BETWEEN 1 AND 77),
     CONSTRAINT "store_deposit_bps_range" CHECK ("deposit_bps" BETWEEN 0 AND 10000),
     CONSTRAINT "store_delivery_fee_cents_range" CHECK ("delivery_fee_cents" BETWEEN 0 AND 100000),
     CONSTRAINT "store_cancellation_policy_length" CHECK (char_length("cancellation_policy") <= 1000)

@@ -21,6 +21,24 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["src/**"],
+    ignores: ["src/server/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression[source.value=/\\bserver\\Wdb(\\.ts)?$/]",
+          message: "Use withUserStore from src/server/with-store.ts.",
+        },
+        {
+          selector:
+            "NewExpression:matches([callee.name='PrismaClient'], [callee.property.name='PrismaClient'])",
+          message: "Use withUserStore from src/server/with-store.ts.",
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "coverage/**",

@@ -1,10 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 // eslint-disable-next-line no-restricted-imports -- inspects the pool that withUserStore leaves behind
 import { getDb } from "@/server/db";
-import { StoreAccessError, withUserStore, type Tx } from "@/server/with-store";
+import {
+  StoreAccessError,
+  UnsafeDatabaseRoleError,
+  withUserStore,
+  type Tx,
+} from "@/server/with-store";
 import {
   createLocalAdminClient,
   localDatabaseUrl,
@@ -136,6 +149,71 @@ describe("app_runtime role", () => {
     `;
 
     expect(rows).toEqual([{ grantee: "app_runtime" }]);
+  });
+});
+
+describe("connection guard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function expectRefusal() {
+    const fn = vi.fn(async () => {});
+    const error: unknown = await withUserStore(storeA.userId, fn).catch(
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(UnsafeDatabaseRoleError);
+    expect(String(error)).not.toMatch(/postgres|127\.0\.0\.1|localhost/);
+    expect(fn).not.toHaveBeenCalled();
+  }
+
+  it("refuses an administrative connection", async () => {
+    // getDb keeps its client in this global.
+    vi.stubGlobal("prisma", admin);
+
+    await expectRefusal();
+  });
+
+  it("refuses another role, even without elevated attributes", async () => {
+    const other = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: localDatabaseUrl("DATABASE_MIGRATION_URL").href,
+        options: "-c role=pg_read_all_data",
+      }),
+    });
+    vi.stubGlobal("prisma", other);
+
+    try {
+      expect((await other.$transaction(session)).role).toBe("pg_read_all_data");
+      await expectRefusal();
+    } finally {
+      await other.$disconnect();
+    }
+  });
+
+  it.each([
+    [
+      "SUPERUSER",
+      () => admin.$executeRaw`ALTER ROLE app_runtime SUPERUSER`,
+      () => admin.$executeRaw`ALTER ROLE app_runtime NOSUPERUSER`,
+    ],
+    [
+      "BYPASSRLS",
+      () => admin.$executeRaw`ALTER ROLE app_runtime BYPASSRLS`,
+      () => admin.$executeRaw`ALTER ROLE app_runtime NOBYPASSRLS`,
+    ],
+  ])("refuses app_runtime with %s", async (_attribute, grant, revoke) => {
+    try {
+      await grant();
+      await expectRefusal();
+    } finally {
+      await revoke();
+    }
+
+    // The same pool works again, so the check is not cached.
+    const { role } = await withUserStore(storeA.userId, session);
+    expect(role).toBe("app_runtime");
   });
 });
 
@@ -360,6 +438,7 @@ describe("store constraints", () => {
       cancellationPolicy: "é".repeat(1000),
     },
     { pixKeyType: "email" as const, pixKey: "loja@example.com" },
+    { pixKeyType: "email" as const, pixKey: "x".repeat(77) },
     { pixKeyType: null, pixKey: null },
   ])("accepts values inside the limits (%#)", async (data) => {
     const { count } = await withUserStore(storeA.userId, (tx) =>
@@ -379,6 +458,11 @@ describe("store constraints", () => {
     [
       "store_cancellation_policy_length",
       { cancellationPolicy: "x".repeat(1001) },
+    ],
+    ["store_pix_key_length", { pixKeyType: "email" as const, pixKey: "" }],
+    [
+      "store_pix_key_length",
+      { pixKeyType: "email" as const, pixKey: "x".repeat(78) },
     ],
     ["store_pix_key_pair", { pixKeyType: "email" as const, pixKey: null }],
     ["store_pix_key_pair", { pixKeyType: null, pixKey: "loja@example.com" }],
