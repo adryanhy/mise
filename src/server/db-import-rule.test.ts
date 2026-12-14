@@ -61,6 +61,24 @@ describe("database access rules", () => {
     [SYNTAX, PAGE, 'await import("@/generated/prisma/client");'],
     [SYNTAX, PAGE, "new PrismaClient();"],
     [SYNTAX, PAGE, "new client.PrismaClient();"],
+    [
+      IMPORTS,
+      PAGE,
+      'import { PrismaClient as Db } from "@prisma/client"; new Db();',
+    ],
+    [SYNTAX, PAGE, 'await import("@prisma/client");'],
+    // Packages that open a connection
+    ...[PAGE, SERVER, WITH_STORE].flatMap((filePath) => [
+      [
+        IMPORTS,
+        filePath,
+        'import { PrismaPg } from "@prisma/adapter-pg"; new PrismaPg({});',
+      ],
+      [IMPORTS, filePath, 'import { Pool } from "pg"; new Pool();'],
+      [IMPORTS, filePath, 'import Pool from "pg/lib/index.js"; new Pool();'],
+      [SYNTAX, filePath, 'await import("@prisma/adapter-pg");'],
+      [SYNTAX, filePath, 'await import("pg");'],
+    ]),
     // db.ts inside src/server
     [IMPORTS, SERVER, importDb("./db")],
     [IMPORTS, SERVER, importDb("././db")],
@@ -70,6 +88,33 @@ describe("database access rules", () => {
     [IMPORTS, "src/server/example.test.ts", importDb("./db")],
     [SYNTAX, SERVER, 'await import("./db");'],
     [SYNTAX, SERVER, "await import(`./db`);"],
+    [SYNTAX, SERVER, 'await import("./" + "db");'],
+    [SYNTAX, SERVER, 'const path = "./db"; await import(path);'],
+    // Prisma client inside src/server
+    [
+      IMPORTS,
+      SERVER,
+      'import { PrismaClient as Db } from "@/generated/prisma/client"; new Db();',
+    ],
+    [
+      IMPORTS,
+      SERVER,
+      'import * as prisma from "../generated/prisma/client"; new prisma.Other();',
+    ],
+    [
+      IMPORTS,
+      SERVER,
+      'import { PrismaClient as Db } from "@prisma/client"; new Db();',
+    ],
+    [
+      IMPORTS,
+      WITH_STORE,
+      'import { PrismaClient as Db } from "@/generated/prisma/client"; new Db();',
+    ],
+    [SYNTAX, SERVER, 'await import("@/generated/prisma/client");'],
+    [SYNTAX, SERVER, 'await import("@prisma/client");'],
+    [SYNTAX, SERVER, "new PrismaClient();"],
+    [SYNTAX, WITH_STORE, "new PrismaClient();"],
   ])("%s rejects in %s: %s", async (rule, filePath, code) => {
     expect(await lint(filePath, code)).toEqual([rule]);
   });
@@ -81,6 +126,12 @@ describe("database access rules", () => {
       "src/server/db.ts",
       'import { PrismaClient } from "@/generated/prisma/client"; new PrismaClient();',
     ],
+    [
+      "src/server/db.ts",
+      'import { PrismaPg } from "@prisma/adapter-pg"; new PrismaPg({});',
+    ],
+    [SERVER, 'import { page } from "./pg-page"; page();'],
+    [SERVER, 'import { Prisma } from "@/generated/prisma/client"; Prisma.sql;'],
     [PAGE, 'await import("@/server/with-store");'],
     [PAGE, 'await import("@/lib/env");'],
     [PAGE, 'import { feedback } from "@/lib/feedback"; feedback();'],

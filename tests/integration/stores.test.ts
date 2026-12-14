@@ -193,7 +193,7 @@ describe("connection guard", () => {
   });
 
   // These change the role for the whole server, so test files do not run in
-  // parallel (see vitest.config.ts).
+  // parallel (see vitest.config.mts).
   it.each([
     [
       "SUPERUSER",
