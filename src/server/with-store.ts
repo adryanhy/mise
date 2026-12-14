@@ -38,6 +38,16 @@ export async function withUserStore<T>(
                         OR rolcreatedb OR rolreplication)
                AND NOT EXISTS (
                  SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid
+               )
+               -- An owner can turn row level security off. This catalog has the
+               -- owner of every object: database, schema, table, function, type.
+               AND NOT EXISTS (
+                 SELECT 1 FROM pg_shdepend
+                 WHERE refclassid = 'pg_authid'::regclass
+                   AND refobjid = pg_roles.oid
+                   AND deptype = 'o'
+                   AND dbid IN (0, (SELECT oid FROM pg_database
+                                    WHERE datname = current_database()))
                ) AS safe
       FROM pg_roles
       WHERE rolname = current_user

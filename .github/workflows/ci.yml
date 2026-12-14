@@ -34,7 +34,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -53,6 +53,10 @@ jobs:
       # Throwaway database that exists only during this job.
       DATABASE_URL: postgresql://app_runtime:app_runtime_ci@127.0.0.1:5432/mise?schema=app
       DATABASE_MIGRATION_URL: postgresql://mise:mise_ci@127.0.0.1:5432/mise?schema=app
+      # Local Supabase of this job, with its default publishable key.
+      SUPABASE_URL: http://127.0.0.1:55421
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      SUPABASE_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,6 +69,8 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:runtime-login
       - run: npm run db:seed
+      - run: npm run auth:start
+      - run: npm run build
       - run: npm run test:integration
 
   audit:

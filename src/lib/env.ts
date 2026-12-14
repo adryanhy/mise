@@ -1,8 +1,17 @@
 import "server-only";
 import { z } from "zod";
 
+const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
+
 const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Passwords and tokens travel to this address, so only a local one can be HTTP.
+  SUPABASE_URL: z.url({ protocol: /^https?$/, abort: true }).refine((value) => {
+    const { protocol, hostname } = new URL(value);
+    return protocol === "https:" || LOCAL_HOSTS.includes(hostname);
+  }),
+  // The prefix refuses an administrative key, which must never reach the app.
+  SUPABASE_PUBLISHABLE_KEY: z.string().startsWith("sb_publishable_"),
 });
 
 export type Env = z.infer<typeof envSchema>;

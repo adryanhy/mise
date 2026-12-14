@@ -1,43 +1,52 @@
 import { describe, expect, it } from "vitest";
 import { getEnv } from "./env";
 
-function source(values: Record<string, string>): NodeJS.ProcessEnv {
-  return { NODE_ENV: "test", ...values };
+const valid = {
+  DATABASE_URL: "postgresql://user:pass@127.0.0.1:5432/db",
+  SUPABASE_URL: "http://127.0.0.1:55421",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
+};
+
+function source(values: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  return { NODE_ENV: "test", ...valid, ...values };
+}
+
+function errorOf(values: Record<string, string>): Error {
+  try {
+    getEnv(source(values));
+  } catch (caught) {
+    if (caught instanceof Error) return caught;
+  }
+  throw new Error("getEnv accepted the values");
 }
 
 describe("getEnv", () => {
-  it.each(["postgresql", "postgres"])("accepts a %s:// URL", (protocol) => {
-    const url = `${protocol}://user:pass@127.0.0.1:5432/db`;
-
-    expect(getEnv(source({ DATABASE_URL: url }))).toEqual({
-      DATABASE_URL: url,
-    });
+  it.each([
+    { DATABASE_URL: "postgres://user:pass@127.0.0.1:5432/db" },
+    { SUPABASE_URL: "http://localhost:55421" },
+    { SUPABASE_URL: "https://auth.example.com" },
+  ])("accepts %j", (values) => {
+    expect(getEnv(source(values))).toEqual({ ...valid, ...values });
   });
 
-  it("names a missing variable", () => {
-    expect(() => getEnv(source({}))).toThrow("DATABASE_URL (missing)");
-  });
-
-  it("treats an empty variable as missing", () => {
-    expect(() => getEnv(source({ DATABASE_URL: "" }))).toThrow(
-      "DATABASE_URL (missing)",
+  it.each(Object.keys(valid))("names a missing %s", (name) => {
+    expect(() => getEnv(source({ [name]: undefined }))).toThrow(
+      `${name} (missing)`,
     );
+    expect(() => getEnv(source({ [name]: "" }))).toThrow(`${name} (missing)`);
   });
 
-  it.each(["not-a-url-s3cret", "mysql://user:s3cret@127.0.0.1/db"])(
-    "names an invalid variable without its value",
-    (value) => {
-      let error: unknown;
-      try {
-        getEnv(source({ DATABASE_URL: value }));
-      } catch (caught) {
-        error = caught;
-      }
+  it.each([
+    ["DATABASE_URL", "not-a-url-s3cret"],
+    ["DATABASE_URL", "mysql://user:s3cret@127.0.0.1/db"],
+    ["SUPABASE_URL", "ftp://s3cret.example.com"],
+    ["SUPABASE_URL", "http://s3cret.example.com"],
+    ["SUPABASE_PUBLISHABLE_KEY", "sb_secret_s3cret"],
+  ])("names an invalid %s without its value (%#)", (name, value) => {
+    const error = errorOf({ [name]: value });
 
-      expect(error).toBeInstanceOf(Error);
-      expect(String(error)).toContain("DATABASE_URL (invalid)");
-      expect(String(error)).not.toContain("s3cret");
-      expect((error as Error).cause).toBeUndefined();
-    },
-  );
+    expect(error.message).toContain(`${name} (invalid)`);
+    expect(error.message).not.toContain("s3cret");
+    expect(error.cause).toBeUndefined();
+  });
 });

@@ -32,17 +32,28 @@ Painel em Next.js com PostgreSQL. Em desenvolvimento.
    npm run db:seed
    ```
 
-4. Inicie o painel:
+4. Suba o login local (Supabase) e crie uma conta de teste com a loja dela:
+
+   ```sh
+   npm run auth:start
+   npm run user:create
+   ```
+
+   O primeiro comando baixa as imagens na primeira vez. O segundo pergunta e-mail, nome da loja e senha, que não aparece na tela.
+
+5. Inicie o painel:
 
    ```sh
    npm run dev
    ```
 
-Abra http://localhost:3000. A rota `http://localhost:3000/api/health` deve responder `{"status":"ok"}`.
+Abra http://localhost:3000 e entre com a conta criada. A rota `http://localhost:3000/api/health` deve responder `{"status":"ok"}`.
 
 Se o seu `.env` é de uma versão anterior, copie de novo o `.env.example`.
 
 O banco local usa a porta `55432`, só em `127.0.0.1`, para não disputar com outro PostgreSQL da máquina. Para parar, use `docker compose down`. Com `-v`, os dados locais também são apagados.
+
+O Supabase local roda separado desse banco e só cuida do login. Ele usa as portas `55421` e `55422` e para com `npm run auth:stop`. O Supabase abre essas portas para a rede da máquina, com chaves padrão conhecidas: use só dados de exemplo e pare o serviço quando não estiver usando.
 
 ## Como testar
 
@@ -51,10 +62,11 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run build
 npm run test:integration
 ```
 
-`npm run test:integration` precisa do banco em execução e preparado pelo passo 3. Os outros não precisam. Para corrigir a formatação, use `npm run format`.
+`npm run test:integration` testa o build gerado logo antes e precisa do banco e do login em execução (passos 3 e 4). Os outros não precisam. Para corrigir a formatação, use `npm run format`.
 
 ## Como gerar o build
 
@@ -71,13 +83,25 @@ O build não precisa de banco nem de segredos.
 - A aplicação usa o papel `app_runtime`, que não é dono das tabelas e não cria nem apaga lojas.
 - A migração cria `app_runtime` sem login. O comando `npm run db:runtime-login` libera o login com a senha de `DATABASE_URL`. Ele e o `npm run db:seed` só funcionam em banco local.
 - Migrações e operações administrativas usam outro papel, que precisa de `BYPASSRLS` ou de superusuário para alcançar os dados.
-- No código, use sempre `withUserStore`, de `src/server/with-store.ts`, para acessar dados de loja. Ele recusa a conexão se o papel não for `app_runtime` ou se tiver privilégios extras. Só esse arquivo pode importar `db.ts`.
+- No código, use sempre `withUserStore`, de `src/server/with-store.ts`, para acessar dados de loja. Ele recusa a conexão se o papel não for `app_runtime` se tiver privilégios extras ou se for dono de algum objeto do banco. Só esse arquivo pode importar `db.ts`.
+
+- Em `src/`, só `with-store.ts` pode usar `set_config`, `$queryRawUnsafe` e `$executeRawUnsafe`. O lint recusa o resto.
+
+## Login e sessão
+
+- Não há cadastro aberto. As contas nascem só por `npm run user:create`, que funciona apenas em ambiente local.
+- Toda página, ação e rota do painel chama `requireUser`, de `src/server/auth.ts`, ou uma função que a chama. O layout e o `src/proxy.ts` não substituem essa verificação.
+- O `userId` de `withUserStore` vem sempre de `requireUser`, nunca do navegador.
+- Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e, fora de `npm run dev`, `Secure`. Nenhum código no navegador lê os tokens.
+- A chave administrativa do Supabase não entra no `.env`: o script a lê do Supabase local.
 
 ## Variáveis de ambiente
 
-| Nome                     | Uso                                             |
-| ------------------------ | ----------------------------------------------- |
-| `DATABASE_URL`           | Conexão da aplicação, com o papel `app_runtime` |
-| `DATABASE_MIGRATION_URL` | Conexão das migrações. A aplicação nunca usa    |
+| Nome                       | Uso                                                           |
+| -------------------------- | ------------------------------------------------------------- |
+| `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`               |
+| `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                  |
+| `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local    |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa |
 
 Nunca envie o arquivo `.env` para o repositório.

@@ -152,21 +152,21 @@ describe("app_runtime role", () => {
   });
 });
 
+async function expectRefusal() {
+  const fn = vi.fn(async () => {});
+  const error: unknown = await withUserStore(storeA.userId, fn).catch(
+    (reason: unknown) => reason,
+  );
+
+  expect(error).toBeInstanceOf(UnsafeDatabaseRoleError);
+  expect(String(error)).not.toMatch(/postgres|127\.0\.0\.1|localhost/);
+  expect(fn).not.toHaveBeenCalled();
+}
+
 describe("connection guard", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-
-  async function expectRefusal() {
-    const fn = vi.fn(async () => {});
-    const error: unknown = await withUserStore(storeA.userId, fn).catch(
-      (reason: unknown) => reason,
-    );
-
-    expect(error).toBeInstanceOf(UnsafeDatabaseRoleError);
-    expect(String(error)).not.toMatch(/postgres|127\.0\.0\.1|localhost/);
-    expect(fn).not.toHaveBeenCalled();
-  }
 
   it("refuses an administrative connection", async () => {
     // getDb keeps its client in this global.
@@ -237,6 +237,78 @@ describe("connection guard", () => {
     const { role } = await withUserStore(storeA.userId, session);
     expect(role).toBe("app_runtime");
   });
+});
+
+describe("ownership guard", () => {
+  // Ownership rewrites the privileges of an object, so restoring the owner also
+  // needs the original grants. This proves that nothing was left behind.
+  const ownership = () => admin.$queryRaw`
+    SELECT (SELECT (datdba::regrole::text, datacl::text)::text FROM pg_database
+            WHERE datname = current_database()) AS database,
+           (SELECT (nspowner::regrole::text, nspacl::text)::text FROM pg_namespace
+            WHERE nspname = 'app') AS schema,
+           (SELECT array_agg((relname, relowner::regrole, relacl)::text ORDER BY relname)
+            FROM pg_class WHERE relnamespace = 'app'::regnamespace) AS relations
+  `;
+
+  it.each([
+    [
+      "the schema",
+      () => [admin.$executeRaw`ALTER SCHEMA app OWNER TO app_runtime`],
+      () => [
+        admin.$executeRaw`ALTER SCHEMA app OWNER TO CURRENT_USER`,
+        admin.$executeRaw`GRANT USAGE ON SCHEMA app TO app_runtime`,
+      ],
+    ],
+    [
+      "a table",
+      () => [
+        admin.$executeRaw`CREATE TABLE app.owned (id int)`,
+        admin.$executeRaw`ALTER TABLE app.owned OWNER TO app_runtime`,
+      ],
+      () => [admin.$executeRaw`DROP TABLE app.owned`],
+    ],
+    [
+      "a function",
+      () => [
+        admin.$executeRaw`CREATE FUNCTION app.owned() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
+        admin.$executeRaw`ALTER FUNCTION app.owned() OWNER TO app_runtime`,
+      ],
+      () => [admin.$executeRaw`DROP FUNCTION app.owned()`],
+    ],
+    [
+      "the database",
+      () => [
+        admin.$executeRaw`
+          DO $$ BEGIN
+            EXECUTE format('ALTER DATABASE %I OWNER TO app_runtime', current_database());
+          END $$
+        `,
+      ],
+      () => [
+        admin.$executeRaw`
+          DO $$ BEGIN
+            EXECUTE format('ALTER DATABASE %I OWNER TO CURRENT_USER', current_database());
+          END $$
+        `,
+      ],
+    ],
+  ])(
+    "refuses app_runtime as the owner of %s",
+    async (_object, own, restore) => {
+      const before = await ownership();
+      await admin.$transaction(own());
+      try {
+        await expectRefusal();
+      } finally {
+        await admin.$transaction(restore());
+      }
+
+      expect(await ownership()).toEqual(before);
+      const { role } = await withUserStore(storeA.userId, session);
+      expect(role).toBe("app_runtime");
+    },
+  );
 });
 
 describe("store isolation", () => {
