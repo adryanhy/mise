@@ -5,7 +5,10 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations" },
+  migrations: {
+    path: "prisma/migrations",
+    seed: "node prisma/seed.ts",
+  },
   // Optional here: `prisma generate` runs on install, without a database.
-  datasource: { url: process.env.DATABASE_URL ?? "" },
+  datasource: { url: process.env.DATABASE_MIGRATION_URL ?? "" },
 });

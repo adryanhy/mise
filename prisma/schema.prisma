@@ -1,8 +1,48 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  importFileExtension = "ts"
 }
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["app"]
+}
+
+enum PixKeyType {
+  cpf
+  cnpj
+  email
+  phone
+  random
+
+  @@map("pix_key_type")
+  @@schema("app")
+}
+
+// Checks, privileges and row level security live only in the SQL migrations.
+model Store {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String
+  pixKeyType         PixKeyType?   @map("pix_key_type")
+  pixKey             String?       @map("pix_key")
+  depositBps         Int           @default(5000) @map("deposit_bps")
+  deliveryFeeCents   Int?          @map("delivery_fee_cents")
+  cancellationPolicy String?       @map("cancellation_policy")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  members            StoreMember[]
+
+  @@map("store")
+  @@schema("app")
+}
+
+model StoreMember {
+  userId  String @id @map("user_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@index([storeId])
+  @@map("store_member")
+  @@schema("app")
 }

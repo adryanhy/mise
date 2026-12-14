@@ -51,7 +51,8 @@ jobs:
           --health-retries 30
     env:
       # Throwaway database that exists only during this job.
-      DATABASE_URL: postgresql://mise:mise_ci@127.0.0.1:5432/mise?schema=public
+      DATABASE_URL: postgresql://app_runtime:app_runtime_ci@127.0.0.1:5432/mise?schema=app
+      DATABASE_MIGRATION_URL: postgresql://mise:mise_ci@127.0.0.1:5432/mise?schema=app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,6 +63,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:migrate
+      - run: npm run db:runtime-login
+      - run: npm run db:seed
       - run: npm run test:integration
 
   audit:
