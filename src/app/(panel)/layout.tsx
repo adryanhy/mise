@@ -1,5 +1,9 @@
+import Link from "next/link";
 import { getCurrentStore } from "@/server/auth";
 import { signOut } from "./actions";
+
+const linkClass =
+  "rounded-lg py-2 text-base underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
 
 export default async function PanelLayout({ children }: LayoutProps<"/">) {
   const store = await getCurrentStore();
@@ -7,10 +11,17 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className="border-b border-neutral-300">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
-          <span className="min-w-0 font-semibold wrap-break-word">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <span className="min-w-0 flex-1 font-semibold wrap-break-word">
             {store?.name ?? "Mise"}
           </span>
+          {store && (
+            <nav aria-label="Painel">
+              <Link href="/configuracoes" className={linkClass}>
+                Configurações
+              </Link>
+            </nav>
+          )}
           <form action={signOut}>
             <button
               type="submit"

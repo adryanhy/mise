@@ -95,6 +95,12 @@ O build não precisa de banco nem de segredos.
 - Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e, fora de `npm run dev`, `Secure`. Nenhum código no navegador lê os tokens.
 - A chave administrativa do Supabase não entra no `.env`: o script a lê do Supabase local.
 
+## Configurações da loja
+
+- A tela e o servidor usam a mesma validação, em `src/lib/validation/store-settings.ts`. Valores em dinheiro são centavos inteiros, e percentuais são pontos-base.
+- Taxa de entrega nula significa que a loja só oferece retirada. Taxa `0` é entrega grátis.
+- A chave Pix é dado sensível e não pode aparecer em log, erro ou teste com dado real. Por isso, `next.config.ts` desliga o registro dos argumentos das ações em `npm run dev`.
+
 ## Variáveis de ambiente
 
 | Nome                       | Uso                                                           |
