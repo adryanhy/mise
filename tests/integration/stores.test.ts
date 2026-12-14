@@ -100,36 +100,91 @@ describe("app_runtime role", () => {
   });
 
   it("has only the privileges that the app needs", async () => {
+    // Every grantee counts, except the owner. A grant to PUBLIC appears as "-".
     const tables = await admin.$queryRaw`
-      SELECT c.relname::text AS "table", a.privilege_type AS privilege
+      SELECT c.relname::text AS "table", a.grantee::regrole::text AS grantee,
+             a.privilege_type AS privilege
       FROM pg_class c, aclexplode(c.relacl) a
-      WHERE c.relnamespace = 'app'::regnamespace
-        AND a.grantee = 'app_runtime'::regrole
-      ORDER BY 1, 2
+      WHERE c.relnamespace = 'app'::regnamespace AND a.grantee <> c.relowner
+      ORDER BY 1, 2, 3
     `;
-    const columns = await admin.$queryRaw<{ column: string }[]>`
-      SELECT t.attname::text AS "column", a.privilege_type AS privilege
-      FROM pg_attribute t, aclexplode(t.attacl) a
-      WHERE t.attrelid = 'app.store'::regclass
-        AND a.grantee = 'app_runtime'::regrole
-      ORDER BY 1
+    const columns = await admin.$queryRaw`
+      SELECT c.relname::text AS "table", a.grantee::regrole::text AS grantee,
+             a.privilege_type AS privilege,
+             array_agg(t.attname::text ORDER BY t.attname::text COLLATE "C") AS columns
+      FROM pg_attribute t
+      JOIN pg_class c ON c.oid = t.attrelid, aclexplode(t.attacl) a
+      WHERE c.relnamespace = 'app'::regnamespace AND a.grantee <> c.relowner
+      GROUP BY 1, 2, 3
+      ORDER BY 1, 2, 3
     `;
 
-    expect(tables).toEqual([
-      { table: "store", privilege: "SELECT" },
-      { table: "store_member", privilege: "SELECT" },
-    ]);
-    expect(columns).toEqual(
-      [
-        "cancellation_policy",
-        "delivery_fee_cents",
-        "deposit_bps",
-        "name",
-        "pix_key",
-        "pix_key_type",
-        "updated_at",
-      ].map((column) => ({ column, privilege: "UPDATE" })),
+    const grantee = "app_runtime";
+    expect(tables).toEqual(
+      ["product", "product_variant", "store", "store_member"].map((table) => ({
+        table,
+        grantee,
+        privilege: "SELECT",
+      })),
     );
+    expect(columns).toEqual([
+      {
+        table: "product",
+        grantee,
+        privilege: "INSERT",
+        columns: [
+          "active",
+          "agenda_weight",
+          "allows_delivery",
+          "created_at",
+          "description",
+          "lead_days",
+          "name",
+          "store_id",
+          "updated_at",
+        ],
+      },
+      {
+        table: "product",
+        grantee,
+        privilege: "UPDATE",
+        columns: [
+          "active",
+          "agenda_weight",
+          "allows_delivery",
+          "description",
+          "lead_days",
+          "name",
+          "updated_at",
+        ],
+      },
+      {
+        table: "product_variant",
+        grantee,
+        privilege: "INSERT",
+        columns: ["active", "name", "price_cents", "product_id", "store_id"],
+      },
+      {
+        table: "product_variant",
+        grantee,
+        privilege: "UPDATE",
+        columns: ["active", "name", "price_cents"],
+      },
+      {
+        table: "store",
+        grantee,
+        privilege: "UPDATE",
+        columns: [
+          "cancellation_policy",
+          "delivery_fee_cents",
+          "deposit_bps",
+          "name",
+          "pix_key",
+          "pix_key_type",
+          "updated_at",
+        ],
+      },
+    ]);
   });
 
   it("cannot run DDL", async () => {
