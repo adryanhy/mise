@@ -94,6 +94,24 @@ describe("product fields", () => {
     },
   );
 
+  it("accepts 50 variations and rejects 51", () => {
+    const variants = (length: number) =>
+      Array.from({ length }, (_, index) => ({
+        name: `Tamanho ${index}`,
+        priceCents: 1,
+      }));
+
+    for (const parse of [create, update]) {
+      expect(parse({ variants: variants(50) }).success).toBe(true);
+      expect(parse({ variants: variants(51) }).error?.issues).toEqual([
+        expect.objectContaining({
+          path: ["variants"],
+          message: "Use até 50 variações por produto.",
+        }),
+      ]);
+    }
+  });
+
   it("removes spaces at the ends and uses one Unicode form", () => {
     const { data } = create({
       name: "  Pão  ",

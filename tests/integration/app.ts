@@ -79,8 +79,11 @@ export async function stopApp() {
   for (const { userId } of accounts) {
     const member = await db.storeMember.findUnique({ where: { userId } });
     if (member) {
+      const { storeId } = member;
+      await db.productVariant.deleteMany({ where: { storeId } });
+      await db.product.deleteMany({ where: { storeId } });
       await db.storeMember.delete({ where: { userId } });
-      await db.store.delete({ where: { id: member.storeId } });
+      await db.store.delete({ where: { id: storeId } });
     }
     await auth.admin.deleteUser(userId);
   }
@@ -119,20 +122,23 @@ export class Browser {
     };
   }
 
-  /** Submits the only form in `html` with its hidden fields. */
+  /** Submits the only form in `html` with its hidden fields. A list repeats a field. */
   async submit(
     path: string,
     html: string,
-    fields: Record<string, string> = {},
+    fields: Record<string, string | string[]> = {},
     headers: Record<string, string> = { origin },
   ) {
     const body = new FormData();
     for (const [input] of html.matchAll(/<input type="hidden"[^>]*>/g)) {
       const name = /name="([^"]*)"/.exec(input)?.[1];
       const value = /value="([^"]*)"/.exec(input)?.[1] ?? "";
-      if (name) body.set(name, value.replaceAll("&quot;", '"'));
+      if (name) body.append(name, value.replaceAll("&quot;", '"'));
     }
-    for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    for (const [name, value] of Object.entries(fields)) {
+      body.delete(name);
+      for (const item of [value].flat()) body.append(name, item);
+    }
     return this.request(path, { method: "POST", body, headers });
   }
 

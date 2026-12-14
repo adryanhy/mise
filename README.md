@@ -101,6 +101,11 @@ O build não precisa de banco nem de segredos.
 - Taxa de entrega nula significa que a loja só oferece retirada. Taxa `0` é entrega grátis.
 - A chave Pix é dado sensível e não pode aparecer em log, erro ou teste com dado real. Por isso, `next.config.ts` desliga o registro dos argumentos das ações em `npm run dev`.
 
+## Catálogo
+
+- A tela e o servidor usam a mesma validação, em `src/lib/validation/product.ts`: até 50 variações por produto. `product-form.ts` converte o formulário.
+- Todo texto escrito pela loja passa por `src/lib/validation/text.ts`, que recusa caracteres que escondem ou invertem texto. Campos novos devem usar a mesma função.
+
 ## Variáveis de ambiente
 
 | Nome                       | Uso                                                           |
