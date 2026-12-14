@@ -37,11 +37,15 @@ const newPrismaClient = (message) => ({
 
 // Only with-store.ts sets the context that row level security reads. The unsafe
 // methods accept SQL built from text, so no other file in src/ can use them.
-const UNSAFE_SQL = String.raw`^\$(query|execute)RawUnsafe$`;
-const CONTEXT_SQL = String.raw`set_config|\bapp\.(user|store)_id\b`;
+const UNSAFE_SQL = "RawUnsafe";
+const CONTEXT_SQL = String.raw`set_config|\bapp"?\s*\.\s*"?(user|store)_id\b`;
 const rawSql = [
   [`Identifier[name=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
   [`Literal[value=/${UNSAFE_SQL}/]`, "Use $queryRaw or $executeRaw."],
+  [
+    `TemplateElement[value.raw=/${UNSAFE_SQL}/]`,
+    "Use $queryRaw or $executeRaw.",
+  ],
   [`Literal[value=/${CONTEXT_SQL}/i]`, useWithStore],
   [`TemplateElement[value.raw=/${CONTEXT_SQL}/i]`, useWithStore],
 ].map(([selector, message]) => ({ selector, message }));

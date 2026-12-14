@@ -16,6 +16,15 @@ const statusSchema = z.object({
   SECRET_KEY: z.string().min(1),
 });
 
+function parseJson(output: string): unknown {
+  try {
+    return JSON.parse(output);
+  } catch {
+    // The original error could show a part of the output, which has the key.
+    throw new Error("Unexpected output from: supabase status");
+  }
+}
+
 /**
  * Administrative client of the local Auth server. The key comes straight from
  * the Supabase CLI, so it is never in .env, where the app could read it.
@@ -33,7 +42,7 @@ export function createLocalAuthAdmin() {
     throw new Error("Local Supabase is not running. Use: npm run auth:start");
   }
 
-  const { API_URL, SECRET_KEY } = statusSchema.parse(JSON.parse(output));
+  const { API_URL, SECRET_KEY } = statusSchema.parse(parseJson(output));
   return createClient(API_URL, SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -18,12 +18,15 @@ const samples = [
   "await tx.$queryRawUnsafe(sql);",
   "await tx.$executeRawUnsafe(sql);",
   'await tx["$queryRawUnsafe"](sql);',
+  "await tx[`$queryRawUnsafe`](sql);",
+  'await tx[["$query", "RawUnsafe"].join("")](sql);',
   "const { $executeRawUnsafe: run } = tx; await run(sql);",
   "await tx.$queryRaw`SELECT set_config('a.b', ${id}, true)`;",
   "await tx.$queryRaw`SELECT SET_CONFIG('a.b', ${id}, true)`;",
   "await tx.$queryRaw(Prisma.sql([\"SELECT set_config('a.b', 'x', true)\"]));",
   "await tx.$executeRaw`SET LOCAL app.store_id = 'x'`;",
   "await tx.$executeRaw`SET LOCAL app.user_id = 'x'`;",
+  'await tx.$executeRaw`SET LOCAL "app"."store_id" = \'x\'`;',
 ];
 
 describe("raw SQL rules", () => {
@@ -38,7 +41,7 @@ describe("raw SQL rules", () => {
     ...samples.map((sample) => [WITH_STORE, sample]),
     [SERVER, "await tx.$queryRaw`SELECT name FROM app.store`;"],
     [PAGE, 'const label = "user_id"; show(label);'],
-    ["tests/example.test.ts", samples[4]],
+    ["tests/example.test.ts", samples[6]],
   ])("accepts in %s: %s", async (filePath, code) => {
     expect(await lint(filePath, code)).not.toContain("no-restricted-syntax");
   });
