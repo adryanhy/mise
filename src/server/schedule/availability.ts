@@ -10,7 +10,11 @@ import {
   toDbDate,
   weekdayOf,
 } from "@/lib/business-date";
-import type { CapacityMode, OverLimitDate } from "@/lib/validation/schedule";
+import type {
+  CapacityMode,
+  OverLimitDate,
+  WeekdaySchedule,
+} from "@/lib/validation/schedule";
 import type { Tx } from "@/server/with-store";
 
 export type Unavailable =
@@ -162,18 +166,23 @@ export async function findNextDate(
 /**
  * Dates from today on that would be above their limit in `mode`. Writes nothing:
  * a change of mode never cancels an order, the date only takes no new ones.
+ * `weekdays` is a week about to be saved; without it, the saved one counts.
  */
 export async function previewModeChange(
   tx: Tx,
   mode: CapacityMode,
   now: Date = new Date(),
+  weekdays?: WeekdaySchedule[],
 ): Promise<OverLimitDate[]> {
   const today = businessNow(now).date;
   const storeId = await currentStoreId(tx);
-  const [schedule, orders] = await Promise.all([
+  const [saved, orders] = await Promise.all([
     readSchedule(tx, storeId, today),
     readOrders(tx, storeId, today),
   ]);
+  const schedule = weekdays
+    ? { ...saved, weekdays: new Map(weekdays.map((day) => [day.weekday, day])) }
+    : saved;
 
   return [...placesPerDate(orders, mode)]
     .map(([date, used]) => ({

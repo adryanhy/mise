@@ -115,7 +115,7 @@ O build não precisa de banco nem de segredos.
 - As gravações de horários, exceções e preços usam a trava da loja (`src/server/store/lock.ts`), a mesma da reserva de pedidos.
 - `src/server/schedule/availability.ts` não chama IA: confere uma data, acha a próxima livre em até 90 dias e simula a troca de modo sem gravar.
 - A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário. Limite em branco ou dia sem horário é "sem atendimento", e nenhuma exceção abre a data. Limite `0` com horário é "fechado", e uma exceção pode abrir uma data.
-- Ao trocar o modo, a tela mostra a lista que o servidor devolveu e reenvia essa mesma lista na confirmação. Se a lista mudou nesse meio-tempo, o servidor recusa e a tela pede nova confirmação.
+- Ao trocar o modo, o servidor calcula a lista com os limites enviados junto, não com os gravados. A tela mostra a lista que ele devolveu e reenvia essa mesma lista na confirmação. Se a lista mudou nesse meio-tempo, o servidor recusa e a tela pede nova confirmação.
 - Salvar com uma versão antiga dos horários (outra aba) não grava nada e oferece recarregar.
 
 ## Reserva de pedidos

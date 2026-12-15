@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { OrderStatus, PrismaClient } from "@/generated/prisma/client";
 import { toDbDate, toDbTime } from "@/lib/business-date";
 import type {
+  OverLimitDate,
   ScheduleSettingsInput,
   WeekdaySchedule,
 } from "@/lib/validation/schedule";
@@ -430,6 +431,102 @@ describe("updateScheduleSettings", () => {
     await save({ weekdays: everyDay(open) });
 
     expect((await save({ capacityMode: "units" })).capacityMode).toBe("units");
+  });
+
+  describe("when the mode and the limits change together", () => {
+    /** Tuesday takes 10 units, or 1 order, with a limit of `capacity`. */
+    async function tenUnits(capacity: number) {
+      await save({ weekdays: everyDay({ ...open, capacity }) });
+      const { variantId } = await variant();
+      await order(TUESDAY, [{ variantId, quantity: 10, agendaWeight: 1 }]);
+      return settings();
+    }
+    const change = (
+      current: ScheduleSettings,
+      weekdays: WeekdaySchedule[],
+      confirmedOverLimit?: OverLimitDate[],
+    ) =>
+      updateScheduleSettings(
+        storeA.userId,
+        { ...current, capacityMode: "units", weekdays, confirmedOverLimit },
+        NOW,
+      );
+    const limit = (capacity: number) => everyDay({ ...open, capacity });
+
+    it("does not ask when the new limit holds every date", async () => {
+      const current = await tenUnits(3);
+
+      expect(await change(current, limit(30))).toMatchObject({ ok: true });
+      expect(await settings()).toMatchObject({
+        capacityMode: "units",
+        weekdays: limit(30),
+      });
+    });
+
+    it("asks with the new limit when it is lower, without writing", async () => {
+      const current = await tenUnits(30);
+      const before = await snapshot();
+
+      expect(await change(current, limit(4))).toEqual({
+        ok: false,
+        reason: "CONFIRM_MODE_CHANGE",
+        overLimit: [{ date: TUESDAY, used: 10, capacity: 4 }],
+      });
+      expect(await snapshot()).toEqual(before);
+      expect(await settings()).toEqual(current);
+    });
+
+    it("shows limit 0 for a day with orders that becomes closed", async () => {
+      const current = await tenUnits(30);
+
+      for (const day of [closed, { ...open, capacity: 0 }]) {
+        const weekdays = limit(30).map((other) =>
+          other.weekday === 2 ? { weekday: 2, ...day } : other,
+        );
+        expect(await change(current, weekdays)).toEqual({
+          ok: false,
+          reason: "CONFIRM_MODE_CHANGE",
+          overLimit: [{ date: TUESDAY, used: 10, capacity: 0 }],
+        });
+      }
+      expect(await settings()).toEqual(current);
+    });
+
+    it("asks again when a limit changes after the confirmed list", async () => {
+      const current = await tenUnits(30);
+      const confirmed = [{ date: TUESDAY, used: 10, capacity: 4 }];
+      const overLimit = [{ date: TUESDAY, used: 10, capacity: 5 }];
+
+      expect(await change(current, limit(5), confirmed)).toEqual({
+        ok: false,
+        reason: "CONFIRM_MODE_CHANGE",
+        overLimit,
+      });
+      expect(await settings()).toEqual(current);
+      expect(await change(current, limit(5), overLimit)).toMatchObject({
+        ok: true,
+      });
+    });
+
+    it("saves when the new limits leave nothing of the confirmed list", async () => {
+      const current = await tenUnits(30);
+      const confirmed = [{ date: TUESDAY, used: 10, capacity: 4 }];
+
+      expect(await change(current, limit(10), confirmed)).toMatchObject({
+        ok: true,
+      });
+    });
+
+    it("keeps the saved exceptions above the new week", async () => {
+      const current = await tenUnits(30);
+      await setCapacityException(
+        storeA.userId,
+        { date: TUESDAY, capacity: 12 },
+        NOW,
+      );
+
+      expect(await change(current, limit(4))).toMatchObject({ ok: true });
+    });
   });
 
   it("never changes existing orders when limit, hours, weight or mode change", async () => {

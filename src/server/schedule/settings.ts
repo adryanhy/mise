@@ -14,7 +14,6 @@ import {
   type CapacityExceptionInput,
   type CapacityMode,
   type OverLimitDate,
-  type ScheduleSettingsInput,
   type WeekdaySchedule,
 } from "@/lib/validation/schedule";
 import { previewModeChange } from "@/server/schedule/availability";
@@ -112,10 +111,11 @@ export async function listOverLimitDates(
 /**
  * Saves the mode and the week. Existing orders never change: a date above the
  * new limit only takes no new orders. `userId` always comes from `requireUser`.
+ * `input` is checked here, against `scheduleSettingsSchema`.
  */
 export async function updateScheduleSettings(
   userId: string,
-  input: ScheduleSettingsInput,
+  input: unknown,
   now: Date = new Date(),
 ): Promise<UpdateScheduleResult> {
   const parsed = scheduleSettingsSchema.safeParse(input);
@@ -137,8 +137,18 @@ export async function updateScheduleSettings(
     }
 
     if (capacityMode !== current.capacityMode) {
-      const overLimit = await previewModeChange(tx, capacityMode, now);
-      if (!sameDates(overLimit, confirmedOverLimit ?? [])) {
+      // With the limits sent now, which are saved together with the mode.
+      const overLimit = await previewModeChange(
+        tx,
+        capacityMode,
+        now,
+        weekdays,
+      );
+      // An empty list leaves nothing to confirm, even after an older one.
+      if (
+        overLimit.length > 0 &&
+        !sameDates(overLimit, confirmedOverLimit ?? [])
+      ) {
         return { ok: false, reason: "CONFIRM_MODE_CHANGE", overLimit };
       }
     }

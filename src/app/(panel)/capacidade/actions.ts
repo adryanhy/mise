@@ -46,9 +46,7 @@ export async function saveSchedule(
   const result = await updateScheduleSettings(
     id,
     // The server validates it: the browser can send any text.
-    toScheduleInput(values, confirmed) as Parameters<
-      typeof updateScheduleSettings
-    >[1],
+    toScheduleInput(values, confirmed),
   );
 
   if (result.ok) {
