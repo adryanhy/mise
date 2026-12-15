@@ -1,6 +1,6 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
   importFileExtension = "ts"
 }
 
@@ -20,19 +20,53 @@ enum PixKeyType {
   @@schema("app")
 }
 
+enum CapacityMode {
+  orders
+  units
+
+  @@map("capacity_mode")
+  @@schema("app")
+}
+
+enum OrderStatus {
+  awaiting_deposit
+  confirmed
+  in_production
+  ready
+  delivered
+  cancelled
+
+  @@map("order_status")
+  @@schema("app")
+}
+
+enum FulfillmentType {
+  pickup
+  delivery
+
+  @@map("fulfillment_type")
+  @@schema("app")
+}
+
 // Checks, privileges and row level security live only in the SQL migrations.
 model Store {
-  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name               String
-  pixKeyType         PixKeyType?   @map("pix_key_type")
-  pixKey             String?       @map("pix_key")
-  depositBps         Int           @default(5000) @map("deposit_bps")
-  deliveryFeeCents   Int?          @map("delivery_fee_cents")
-  cancellationPolicy String?       @map("cancellation_policy")
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pixKeyType         PixKeyType?         @map("pix_key_type")
+  pixKey             String?             @map("pix_key")
+  depositBps         Int                 @default(5000) @map("deposit_bps")
+  deliveryFeeCents   Int?                @map("delivery_fee_cents")
+  cancellationPolicy String?             @map("cancellation_policy")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  capacityMode       CapacityMode        @default(orders) @map("capacity_mode")
+  /// Version of the schedule, apart from `updatedAt`, which is the version of the other settings.
+  scheduleUpdatedAt  DateTime            @default(now()) @map("schedule_updated_at") @db.Timestamptz(3)
   members            StoreMember[]
   products           Product[]
+  weekdays           StoreWeekday[]
+  capacityExceptions CapacityException[]
+  orders             Order[]
 
   @@map("store")
   @@schema("app")
@@ -72,15 +106,86 @@ model Product {
 // The price always lives here. A product without variations has a single active
 // variant, without a name.
 model ProductVariant {
-  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  storeId    String  @map("store_id") @db.Uuid
-  productId  String  @map("product_id") @db.Uuid
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId    String      @map("store_id") @db.Uuid
+  productId  String      @map("product_id") @db.Uuid
   name       String?
-  priceCents Int     @map("price_cents")
-  active     Boolean @default(true)
-  product    Product @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Restrict)
+  priceCents Int         @map("price_cents")
+  active     Boolean     @default(true)
+  product    Product     @relation(fields: [storeId, productId], references: [storeId, id], onDelete: Restrict)
+  orderItems OrderItem[]
 
+  @@unique([storeId, id])
   @@index([storeId, productId])
   @@map("product_variant")
+  @@schema("app")
+}
+
+// 0 is Sunday. A day without capacity or without hours is closed.
+model StoreWeekday {
+  storeId  String    @map("store_id") @db.Uuid
+  weekday  Int       @db.SmallInt
+  capacity Int?
+  opensAt  DateTime? @map("opens_at") @db.Time(0)
+  closesAt DateTime? @map("closes_at") @db.Time(0)
+  store    Store     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([storeId, weekday])
+  @@map("store_weekday")
+  @@schema("app")
+}
+
+// Replaces only the capacity of the date, never the hours.
+model CapacityException {
+  storeId  String   @map("store_id") @db.Uuid
+  date     DateTime @db.Date
+  capacity Int
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([storeId, date])
+  @@map("capacity_exception")
+  @@schema("app")
+}
+
+model Order {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId          String          @map("store_id") @db.Uuid
+  status           OrderStatus     @default(awaiting_deposit)
+  fulfillmentDate  DateTime        @map("fulfillment_date") @db.Date
+  fulfillmentTime  DateTime        @map("fulfillment_time") @db.Time(0)
+  fulfillmentType  FulfillmentType @map("fulfillment_type")
+  deliveryFeeCents Int             @map("delivery_fee_cents")
+  totalCents       Int             @map("total_cents")
+  depositCents     Int             @map("deposit_cents")
+  acceptanceKey    String          @map("acceptance_key")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  store            Store           @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  items            OrderItem[]
+
+  @@unique([storeId, id])
+  @@unique([storeId, acceptanceKey])
+  @@index([storeId, fulfillmentDate])
+  @@map("order")
+  @@schema("app")
+}
+
+// Names, price and weight are copies from the moment of the acceptance.
+model OrderItem {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId        String         @map("store_id") @db.Uuid
+  orderId        String         @map("order_id") @db.Uuid
+  variantId      String         @map("variant_id") @db.Uuid
+  quantity       Int
+  productName    String         @map("product_name")
+  variantName    String?        @map("variant_name")
+  unitPriceCents Int            @map("unit_price_cents")
+  agendaWeight   Int            @map("agenda_weight")
+  order          Order          @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Restrict)
+  variant        ProductVariant @relation(fields: [storeId, variantId], references: [storeId, id], onDelete: Restrict)
+
+  @@index([storeId, orderId])
+  @@index([storeId, variantId])
+  @@map("order_item")
   @@schema("app")
 }

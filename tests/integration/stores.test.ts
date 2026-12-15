@@ -121,13 +121,31 @@ describe("app_runtime role", () => {
 
     const grantee = "app_runtime";
     expect(tables).toEqual(
-      ["product", "product_variant", "store", "store_member"].map((table) => ({
-        table,
-        grantee,
-        privilege: "SELECT",
-      })),
+      [
+        ["capacity_exception", "DELETE"],
+        ["capacity_exception", "SELECT"],
+        ["order", "SELECT"],
+        ["order_item", "SELECT"],
+        ["product", "SELECT"],
+        ["product_variant", "SELECT"],
+        ["store", "SELECT"],
+        ["store_member", "SELECT"],
+        ["store_weekday", "SELECT"],
+      ].map(([table, privilege]) => ({ table, grantee, privilege })),
     );
     expect(columns).toEqual([
+      {
+        table: "capacity_exception",
+        grantee,
+        privilege: "INSERT",
+        columns: ["capacity", "date", "store_id"],
+      },
+      {
+        table: "capacity_exception",
+        grantee,
+        privilege: "UPDATE",
+        columns: ["capacity"],
+      },
       {
         table: "product",
         grantee,
@@ -176,13 +194,27 @@ describe("app_runtime role", () => {
         privilege: "UPDATE",
         columns: [
           "cancellation_policy",
+          "capacity_mode",
           "delivery_fee_cents",
           "deposit_bps",
           "name",
           "pix_key",
           "pix_key_type",
+          "schedule_updated_at",
           "updated_at",
         ],
+      },
+      {
+        table: "store_weekday",
+        grantee,
+        privilege: "INSERT",
+        columns: ["capacity", "closes_at", "opens_at", "store_id", "weekday"],
+      },
+      {
+        table: "store_weekday",
+        grantee,
+        privilege: "UPDATE",
+        columns: ["capacity", "closes_at", "opens_at"],
       },
     ]);
   });
@@ -575,6 +607,7 @@ describe("store constraints", () => {
       depositBps: 5000,
       deliveryFeeCents: null,
       cancellationPolicy: null,
+      capacityMode: "orders",
     });
   });
 
