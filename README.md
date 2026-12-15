@@ -106,6 +106,15 @@ O build não precisa de banco nem de segredos.
 - A tela e o servidor usam a mesma validação, em `src/lib/validation/product.ts`: até 50 variações por produto. `product-form.ts` converte o formulário.
 - Todo texto escrito pela loja passa por `src/lib/validation/text.ts`, que recusa caracteres que escondem ou invertem texto. Campos novos devem usar a mesma função.
 
+## Capacidade e horários
+
+- Datas e horas de negócio seguem `America/Sao_Paulo`, em `src/lib/business-date.ts`. O relógio entra como parâmetro, para testar viradas de dia sem depender do fuso do servidor.
+- O limite do dia é a exceção da data ou, sem ela, o do dia da semana. Limite nulo, limite `0` ou dia sem horário fecha o dia. Uma exceção troca só o limite, nunca o horário.
+- No modo `orders`, cada pedido ocupa 1 vaga. No modo `units`, ocupa a soma de quantidade × peso copiado no pedido. Pedidos cancelados não contam.
+- Mudar limite, horário, peso ou modo nunca altera pedidos já aceitos. Trocar o modo com datas acima do limite pede confirmação da lista calculada no servidor.
+- As gravações de horários e exceções usam a trava da loja (`src/server/store/lock.ts`), a mesma que a reserva de pedidos vai usar.
+- `src/server/schedule/availability.ts` não chama IA: confere uma data, acha a próxima livre em até 90 dias e simula a troca de modo sem gravar.
+
 ## Variáveis de ambiente
 
 | Nome                       | Uso                                                           |
