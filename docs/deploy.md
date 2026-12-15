@@ -34,4 +34,4 @@ O `supabase/config.toml` vale só para o ambiente local. No painel do projeto pu
 - O assunto do e-mail é "Crie uma nova senha no Mise".
 - A validade é um ajuste único do Supabase: ela vale também para os outros links de e-mail, como o convite.
 - O envio real de e-mails ainda não está configurado.
-- Nos logs, `password_reset_sessions_not_ended` significa que a senha mudou, mas outros acessos da conta podem continuar abertos até uma nova troca.
+- Nos logs, `password_reset_sessions_not_ended` significa que alguém usou o link de nova senha e o encerramento dos acessos da conta falhou duas vezes. Eles podem continuar abertos até uma nova troca. A senha pode ter mudado ou não: com `Password change not confirmed` por perto, a troca não foi confirmada.

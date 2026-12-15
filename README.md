@@ -99,7 +99,7 @@ O build não precisa de banco nem de segredos.
 - O `src/proxy.ts` confere a assinatura do cookie de sessão antes de qualquer chamada ao Supabase e retira o cookie recusado do pedido. A lista de chaves públicas (`src/server/auth-keys.ts`) é buscada só pela idade dela. A troca da chave está em `docs/deploy.md`.
 - A recuperação de senha responde sempre igual, com ou sem conta, e só depois chama o Supabase. O intervalo de 5 minutos por conta é do próprio Supabase (`supabase/config.toml`).
 - O código do link fica depois do `#`, então não chega ao servidor ao abrir a página. A tela o tira da barra, guarda só na memória e o envia junto com a senha nova. Abrir o link não gasta o código.
-- A troca (`src/server/reset-password.ts`) encerra todas as sessões da conta e não abre nenhuma. Só responde sucesso se o encerramento for confirmado.
+- A troca (`src/server/reset-password.ts`) encerra todas as sessões da conta, mesmo quando a troca falha, e não abre nenhuma. Só responde sucesso se o encerramento for confirmado.
 - A chave administrativa do Supabase não entra no `.env`: o script a lê do Supabase local.
 
 ## Configurações da loja

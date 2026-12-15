@@ -28,6 +28,20 @@ async function failureOf(
 // The codes have no personal data.
 const codeOf = ({ code, name }: Failure) => code ?? name;
 
+/** Ends every session of the account, with one more try. */
+async function endAllSessions(
+  auth: ReturnType<typeof createTemporaryClient>["auth"],
+  accessToken: string,
+): Promise<boolean> {
+  // auth.signOut hides some refusals, and here every one of them matters.
+  const end = () => failureOf(() => auth.admin.signOut(accessToken, "global"));
+
+  const stillOpen = (await end()) && (await end());
+  if (!stillOpen) return true;
+  console.error(`password_reset_sessions_not_ended: ${codeOf(stillOpen)}`);
+  return false;
+}
+
 /** Uses the code of the link to change the password, and ends every session. */
 export async function resetPassword(
   tokenHash: string,
@@ -52,24 +66,15 @@ export async function resetPassword(
     return "unavailable";
   }
 
-  // auth.signOut hides some refusals, and here every one of them matters.
-  const endSessions = (scope: "global" | "local") =>
-    failureOf(() => auth.admin.signOut(accessToken, scope));
+  // The password may have changed even when this fails: only the answer may be
+  // lost. So every session ends in all cases.
+  const failed = await failureOf(() => auth.updateUser({ password }));
+  const ended = await endAllSessions(auth, accessToken);
 
-  const unchanged = await failureOf(() => auth.updateUser({ password }));
-  if (unchanged) {
-    const stillOpen = await endSessions("local");
-    if (stillOpen) {
-      console.error(`Link session not ended: ${codeOf(stillOpen)}`);
-    }
-    if (unchanged.code === "same_password") return "same_password";
-    console.error(`Password not changed: ${codeOf(unchanged)}`);
+  if (failed?.code === "same_password") return "same_password";
+  if (failed) {
+    console.error(`Password change not confirmed: ${codeOf(failed)}`);
     return "not_changed";
   }
-
-  const stillOpen =
-    (await endSessions("global")) && (await endSessions("global"));
-  if (!stillOpen) return "changed";
-  console.error(`password_reset_sessions_not_ended: ${codeOf(stillOpen)}`);
-  return "sessions_not_ended";
+  return ended ? "changed" : "sessions_not_ended";
 }

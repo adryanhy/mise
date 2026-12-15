@@ -50,6 +50,7 @@ beforeEach(() => {
   gateway.calls = [];
   gateway.linkSession = undefined;
   gateway.failure = () => undefined;
+  gateway.lostAnswer = () => undefined;
 });
 
 async function newAccount(storeName?: string) {
@@ -410,7 +411,6 @@ describe("the change", () => {
 
     expect(answer.status).toBe(409);
     expect(answer.answer.reason).toBe("same_password");
-    expect(gateway.calls.at(-1)).toBe("/auth/v1/logout?scope=local");
     expect(await canSignIn(account, password)).toBe(true);
   });
 });
@@ -448,20 +448,98 @@ describe("a failure", () => {
     },
   );
 
-  it("while changing the password ends only the session of the link", async () => {
-    fail("/user", 1);
-    const { account, body, answer } = await reset();
+  describe.each([
+    {
+      name: "the password is the same",
+      samePassword: true,
+      simulate: () => {},
+      reason: "same_password",
+      status: 409,
+      changed: false,
+    },
+    {
+      name: "the password does not change",
+      samePassword: false,
+      simulate: () => fail("/user", 1),
+      reason: "not_changed",
+      status: 503,
+      changed: false,
+    },
+    {
+      name: "the password changes but the answer is lost",
+      samePassword: false,
+      simulate: () => {
+        gateway.lostAnswer = (path) =>
+          path.includes("/user") ? 500 : undefined;
+      },
+      reason: "not_changed",
+      status: 503,
+      changed: true,
+    },
+  ])("when $name", (item) => {
+    /** Uses a link while the account is open in another browser. */
+    async function attempt(failedLogouts: number) {
+      const account = await newAccount();
+      const elsewhere = await signedIn(account);
+      const tokenHash = await linkCode(account);
+      const secret = item.samePassword ? password : newPassword();
+      item.simulate();
+      const { failure } = gateway;
+      let left = failedLogouts;
+      gateway.failure = (path) =>
+        path.includes("/logout") && left-- > 0 ? 500 : failure(path);
+      gateway.calls = [];
+      const logBefore = log.length;
 
-    expect(answer.status).toBe(503);
-    expect(answer.answer.reason).toBe("not_changed");
-    expect(gateway.calls.slice(0, 3)).toEqual([
-      "/auth/v1/verify",
-      "/auth/v1/user",
-      "/auth/v1/logout?scope=local",
-    ]);
-    expect(await canSignIn(account, password)).toBe(true);
-    expect(await canSignIn(account, body.password)).toBe(false);
-    expect(log).toMatch(/Password not changed: Auth\w+\n/);
+      const browser = new Browser();
+      const answer = await send(
+        RESET,
+        { tokenHash, password: secret },
+        browser,
+      );
+      // The check of a session asks for the same path.
+      gateway.lostAnswer = () => undefined;
+
+      expect(answer.status).toBe(item.status);
+      expect(answer.answer).toEqual({ ok: false, reason: item.reason });
+      expect(writtenCookies(browser)).toEqual([]);
+      expect(gateway.otherCalls).toEqual([
+        "/auth/v1/verify",
+        "/auth/v1/user",
+        ...Array(Math.min(failedLogouts + 1, 2)).fill(
+          "/auth/v1/logout?scope=global",
+        ),
+      ]);
+      const newLog = log.slice(logBefore);
+      if (item.reason === "not_changed") {
+        expect(newLog).toMatch(/Password change not confirmed: Auth\w+\n/);
+      }
+      return { account, elsewhere, secret, newLog };
+    }
+
+    it.each([0, 1])(
+      "ends every session of the account (%i failed tries)",
+      async (failedLogouts) => {
+        const { account, elsewhere, secret, newLog } =
+          await attempt(failedLogouts);
+
+        expect(newLog).not.toContain("password_reset_sessions_not_ended");
+        expect(await countSessions(account)).toBe(0);
+        expect((await elsewhere.request("/")).location).toBe("/login");
+        expect(await canSignIn(account, secret)).toBe(
+          item.samePassword || item.changed,
+        );
+        if (!item.samePassword) {
+          expect(await canSignIn(account, password)).toBe(!item.changed);
+        }
+      },
+    );
+
+    it("keeps the answer when the sessions do not end", async () => {
+      const { newLog } = await attempt(2);
+
+      expect(newLog).toMatch(/password_reset_sessions_not_ended: Auth\w+\n/);
+    });
   });
 
   it("while ending the sessions is tried again", async () => {
