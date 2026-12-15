@@ -27,6 +27,7 @@ export class UnsafeDatabaseRoleError extends Error {
 export async function withUserStore<T>(
   userId: string,
   fn: (tx: Tx, storeId: string) => Promise<T>,
+  options?: { maxWait?: number; timeout?: number },
 ): Promise<T> {
   return getDb().$transaction(async (tx) => {
     // Checked in the database on every transaction: the user name in the URL can
@@ -62,5 +63,5 @@ export async function withUserStore<T>(
 
     await tx.$queryRaw`SELECT set_config('app.store_id', ${member.storeId}, true)`;
     return fn(tx, member.storeId);
-  });
+  }, options);
 }

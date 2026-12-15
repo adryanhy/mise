@@ -9,6 +9,7 @@ import {
   type ProductActiveInput,
   type UpdateProductInput,
 } from "@/lib/validation/product";
+import { lockStore } from "@/server/store/lock";
 import { withUserStore, type Tx } from "@/server/with-store";
 
 type Refusal =
@@ -209,12 +210,15 @@ async function write<S extends z.ZodType>(
   }
 
   try {
-    const product = await withUserStore(userId, async (tx, storeId) =>
-      tx.product.findUniqueOrThrow({
+    const product = await withUserStore(userId, async (tx, storeId) => {
+      // The reservation reads prices under the same lock, so it never sees half
+      // of an edit.
+      await lockStore(tx, storeId);
+      return tx.product.findUniqueOrThrow({
         where: { id: await fn(tx, storeId, parsed.data) },
         select: productFields,
-      }),
-    );
+      });
+    });
     return { ok: true, product };
   } catch (error) {
     if (error instanceof CatalogRefusal) {
