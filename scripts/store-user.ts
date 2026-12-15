@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { PrismaClient } from "../src/generated/prisma/client.ts";
+import { validCharacters } from "../src/lib/validation/text.ts";
 
 export const storeUserSchema = z.object({
   email: z.string().trim().pipe(z.email("E-mail inválido")),
@@ -8,7 +9,8 @@ export const storeUserSchema = z.object({
     .string()
     .trim()
     .min(1, "Informe o nome da loja")
-    .max(80, "O nome da loja aceita até 80 caracteres"),
+    .max(80, "O nome da loja aceita até 80 caracteres")
+    .refine(...validCharacters()),
   // bcrypt, used by Supabase Auth, ignores what comes after 72 bytes.
   password: z
     .string()

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseCents } from "../money";
 import { normalizePixKey, PIX_KEY_TYPES, type PixKeyType } from "../pix-key";
+import { maxLength, validCharacters } from "./text";
 
 const PIX_KEY_ERRORS: Record<PixKeyType, string> = {
   cpf: "Informe um CPF válido, com 11 números.",
@@ -10,15 +11,13 @@ const PIX_KEY_ERRORS: Record<PixKeyType, string> = {
   random: "Informe a chave aleatória completa, com 36 caracteres.",
 };
 
-// Counts characters as PostgreSQL does, and not UTF-16 units.
 const text = (max: number, required: string) =>
   z
     .string(required)
     .trim()
     .min(1, required)
-    .refine((value) => [...value].length <= max, `Use até ${max} caracteres.`);
+    .refine(...maxLength(max));
 
-const INVALID_CHARACTERS = "Remova os caracteres inválidos.";
 const DEPOSIT = "Informe um percentual de 0 a 100, como 50 ou 33,5.";
 const DELIVERY_FEE = "Informe um valor de R$ 0,00 a R$ 1.000,00, como 12,50.";
 
@@ -33,10 +32,7 @@ const pixKeyFields = z.object({
 /** The same rules on the screen and on the server. Unknown fields are dropped. */
 export const storeSettingsSchema = z
   .object({
-    name: text(80, "Informe o nome da loja.").regex(
-      /^[^\p{Cc}\p{Cs}]*$/u,
-      INVALID_CHARACTERS,
-    ),
+    name: text(80, "Informe o nome da loja.").refine(...validCharacters()),
     ...pixKeyFields.shape,
     depositBps: z.int(DEPOSIT).min(0, DEPOSIT).max(10_000, DEPOSIT),
     /** Null means that no fee is set, so the store does not deliver. */
@@ -50,8 +46,7 @@ export const storeSettingsSchema = z
       .overwrite((value) => value.replace(/\r\n?/g, "\n"))
       .pipe(
         text(1000, "Informe a política de cancelamento.").refine(
-          (value) => !/[\p{Cc}\p{Cs}]/u.test(value.replace(/[\n\t]/g, "")),
-          INVALID_CHARACTERS,
+          ...validCharacters({ multiline: true }),
         ),
       ),
     /** Version that the user saw. */

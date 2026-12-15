@@ -1,13 +1,7 @@
 import { z } from "zod";
+import { maxLength, validCharacters } from "./text";
 
-// Counts characters as PostgreSQL does, and not UTF-16 units.
-const maxLength = (max: number) =>
-  [
-    (value: string) => [...value].length <= max,
-    `Use até ${max} caracteres.`,
-  ] as const;
-
-const INVALID_CHARACTERS = "Remova os caracteres inválidos.";
+export const MAX_VARIANTS = 50;
 
 const name = (message: string) =>
   z
@@ -16,7 +10,7 @@ const name = (message: string) =>
     .normalize("NFC")
     .min(1, message)
     .refine(...maxLength(80))
-    .regex(/^[^\p{Cc}\p{Cs}]*$/u, INVALID_CHARACTERS);
+    .refine(...validCharacters());
 
 const integer = (min: number, max: number, message: string) =>
   z.int(message).min(min, message).max(max, message);
@@ -60,6 +54,8 @@ function checkVariantNames(
 const NO_VARIANT =
   "Mantenha ao menos um preço. Para parar de vender, desative o produto.";
 
+const TOO_MANY_VARIANTS = `Use até ${MAX_VARIANTS} variações por produto.`;
+
 const product = z.object({
   name: name("Informe o nome do produto."),
   /** Omitted in an edit, it does not change. Null or blank clears it. */
@@ -69,7 +65,7 @@ const product = z.object({
     .normalize("NFC")
     .overwrite((value) => value.replace(/\r\n?/g, "\n"))
     .refine(...maxLength(500))
-    .regex(/^[^\p{Cc}\p{Cs}]*(?:[\n\t][^\p{Cc}\p{Cs}]*)*$/u, INVALID_CHARACTERS)
+    .refine(...validCharacters({ multiline: true }))
     .transform((value) => value || null)
     .nullish(),
   leadDays: integer(0, 365, "Informe de 0 a 365 dias."),
@@ -95,6 +91,7 @@ export const createProductSchema = product.extend({
   variants: z
     .array(newVariant, NO_VARIANT)
     .min(1, NO_VARIANT)
+    .max(MAX_VARIANTS, TOO_MANY_VARIANTS)
     .superRefine(checkVariantNames),
 });
 
@@ -104,6 +101,7 @@ export const updateProductSchema = product.extend({
   variants: z
     .array(newVariant.extend({ id: id.optional() }), NO_VARIANT)
     .min(1, NO_VARIANT)
+    .max(MAX_VARIANTS, TOO_MANY_VARIANTS)
     .superRefine(checkVariantNames)
     .refine(
       (variants) => {

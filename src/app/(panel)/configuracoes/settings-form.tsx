@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ReactNode,
   type SubmitEvent,
 } from "react";
 import type { PixKeyType } from "@/lib/pix-key";
@@ -17,10 +16,8 @@ import {
   type StoreSettingsErrors,
   type StoreSettingsForm,
 } from "@/lib/validation/store-settings";
+import { Field, inputProps } from "../field";
 import { saveSettings } from "./actions";
-
-const inputClass =
-  "mt-1 block w-full rounded-lg border border-neutral-500 bg-white px-3 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 aria-invalid:border-red-700";
 
 const PIX_KEY_LABELS: Record<PixKeyType, string> = {
   cpf: "CPF",
@@ -67,16 +64,10 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
     );
   }
 
-  const field = (name: keyof StoreSettingsForm, hint?: string) => ({
-    id: name,
+  const field = (name: keyof StoreSettingsForm, hint?: "hint") => ({
+    ...inputProps(name, { hint: hint !== undefined, error: errors[name] }),
     name,
     defaultValue: values[name],
-    "aria-invalid": errors[name] ? true : undefined,
-    "aria-describedby":
-      [hint && `${name}-hint`, errors[name] && `${name}-error`]
-        .filter(Boolean)
-        .join(" ") || undefined,
-    className: inputClass,
   });
 
   return (
@@ -88,11 +79,11 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
       className="mt-6 space-y-5"
     >
       <input type="hidden" name="updatedAt" value={values.updatedAt} />
-      <Field name="name" label="Nome da loja" error={errors.name}>
+      <Field id="name" label="Nome da loja" error={errors.name}>
         <input {...field("name")} autoComplete="off" required />
       </Field>
       <Field
-        name="pixKeyType"
+        id="pixKeyType"
         label="Tipo da chave Pix"
         error={errors.pixKeyType}
       >
@@ -107,7 +98,7 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
         </select>
       </Field>
       <Field
-        name="pixKey"
+        id="pixKey"
         label="Chave Pix"
         hint="Confira com atenção: os clientes vão pagar o sinal para esta chave."
         error={errors.pixKey}
@@ -121,7 +112,7 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
         />
       </Field>
       <Field
-        name="deposit"
+        id="deposit"
         label="Sinal (%)"
         hint="Parte do total que o cliente paga para reservar a data."
         error={errors.deposit}
@@ -134,7 +125,7 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
         />
       </Field>
       <Field
-        name="deliveryFee"
+        id="deliveryFee"
         label="Taxa de entrega (R$)"
         hint="Em branco, a loja oferece só retirada. Com 0, a entrega é grátis."
         error={errors.deliveryFee}
@@ -146,7 +137,7 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
         />
       </Field>
       <Field
-        name="cancellationPolicy"
+        id="cancellationPolicy"
         label="Política de cancelamento"
         hint="O cliente lê este texto antes de aceitar a encomenda."
         error={errors.cancellationPolicy}
@@ -182,41 +173,5 @@ export function SettingsForm({ current }: { current: StoreSettingsForm }) {
         {isPending ? "Salvando..." : "Salvar"}
       </button>
     </form>
-  );
-}
-
-function Field({
-  name,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  name: keyof StoreSettingsForm;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={name} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <p id={`${name}-hint`} className="mt-1 text-sm text-neutral-700">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p
-          id={`${name}-error`}
-          className="mt-1 text-sm font-medium text-red-700"
-        >
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

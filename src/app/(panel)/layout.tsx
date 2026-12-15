@@ -15,13 +15,6 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
           <span className="min-w-0 flex-1 font-semibold wrap-break-word">
             {store?.name ?? "Mise"}
           </span>
-          {store && (
-            <nav aria-label="Painel">
-              <Link href="/configuracoes" className={linkClass}>
-                Configurações
-              </Link>
-            </nav>
-          )}
           <form action={signOut}>
             <button
               type="submit"
@@ -30,6 +23,17 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
               Sair
             </button>
           </form>
+          {store && (
+            // In its own row: the name of the store can be long.
+            <nav aria-label="Painel" className="flex w-full gap-x-4">
+              <Link href="/catalogo" className={linkClass}>
+                Catálogo
+              </Link>
+              <Link href="/configuracoes" className={linkClass}>
+                Configurações
+              </Link>
+            </nav>
+          )}
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8">
