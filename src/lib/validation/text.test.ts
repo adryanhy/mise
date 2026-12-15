@@ -9,6 +9,7 @@ const range = (first: number, last: number) =>
 
 // The list of the contract, and not the one of the code.
 const HIDDEN = [
+  0x061c,
   0x200b,
   0x200e,
   0x200f,
