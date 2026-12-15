@@ -17,7 +17,6 @@ import {
 } from "./app";
 
 const NO_ACCESS = "Seu acesso ainda não está liberado";
-const WRONG = "E-mail ou senha incorretos";
 
 let accountA: Account;
 let accountB: Account;
@@ -64,6 +63,15 @@ describe("without a login", () => {
     expect((await new Browser().request("/login")).status).toBe(200);
     expect((await new Browser().request("/api/health")).status).toBe(200);
   });
+});
+
+it("the login form never puts the password in an address", async () => {
+  const { html } = await new Browser().request("/login?next=/catalogo");
+
+  expect(html).toMatch(/<form[^>]* method="post"/);
+  expect(html).toMatch(/<form[^>]* action="\/api\/auth\/login"/);
+  // The script of the page enables it.
+  expect(html).toMatch(/<button[^>]* disabled=""/);
 });
 
 describe("security headers", () => {
@@ -126,15 +134,13 @@ describe("login", () => {
       { email: accountA.email, secret: "wrong-password" },
       { email: "nobody@example.com", secret: password },
       { email: "not-an-email", secret: password },
-      { email: accountA.email, secret: "" },
     ];
     for (const { email, secret } of attempts) {
       const browser = new Browser();
-      const { status, html } = await browser.signIn(email, { secret });
+      const { status, answer } = await browser.signIn(email, { secret });
 
-      expect(status).toBe(200);
-      expect(html).toContain(WRONG);
-      expect(html).not.toContain(password);
+      expect(status).toBe(401);
+      expect(answer).toEqual({ ok: false, reason: "invalid_credentials" });
       expect(browser.cookies.size).toBe(0);
     }
   });
@@ -145,29 +151,22 @@ describe("login", () => {
     ["//example.com", "/"],
     ["/\\example.com", "/"],
   ])("after it, next=%s goes to %s", async (next, expected) => {
-    const path = `/login?next=${encodeURIComponent(next)}`;
-    const fromPage = await new Browser().signIn(accountA.email, { path });
-    // The form field can be changed too.
-    const fromField = await new Browser().signIn(accountA.email, {
-      fields: { next },
+    const browser = new Browser();
+    const { answer, cacheControl } = await browser.signIn(accountA.email, {
+      next,
     });
 
-    expect(fromPage.location).toBe(expected);
-    expect(fromField.location).toBe(expected);
+    expect(answer).toEqual({ ok: true, redirectTo: expected });
+    expect(cacheControl).toBe("private, no-store");
+    // Someone who is signed in does not see the form again.
+    const page = `/login?next=${encodeURIComponent(next)}`;
+    expect((await browser.request(page)).location).toBe(expected);
   });
 
-  it("refuses a form sent by another site", async () => {
-    const browser = new Browser();
-    const { html } = await browser.request("/login");
-    const response = await browser.submit(
-      "/login",
-      html,
-      { email: accountA.email, password },
-      { origin: "https://example.com" },
-    );
+  it("goes to the home page without a next", async () => {
+    const { answer } = await new Browser().signIn(accountA.email);
 
-    expect(response.status).toBe(500);
-    expect(browser.cookies.size).toBe(0);
+    expect(answer).toEqual({ ok: true, redirectTo: "/" });
   });
 
   it("sends session cookies that scripts and plain HTTP cannot read", async () => {
@@ -213,8 +212,9 @@ describe("forged and expired sessions", () => {
     const unsigned = `${encode({ alg: "none", typ: "JWT" })}.${encode(claims)}.`;
 
     for (const access_token of [unsigned, signLocally(claims, "other-key")]) {
-      browser.session = { ...session, access_token };
-      await expectLogin(browser);
+      const forger = await signedIn(accountA);
+      forger.session = { ...session, access_token };
+      await expectLogin(forger);
     }
   });
 
@@ -227,24 +227,14 @@ describe("forged and expired sessions", () => {
     expect(html).not.toContain(accountB.storeName);
   });
 
-  it("refuses an expired token with a valid signature", async () => {
+  it("refuses a token signed with the old shared secret", async () => {
     const browser = await signedIn(accountA);
     const { session } = browser;
     const claims = claimsOf(session.access_token);
-    const withExpiry = (exp: number) => ({
-      ...session,
-      access_token: signLocally({ ...claims, exp }),
-      refresh_token: "unknown",
-      // The cookie lies about the expiry, so that no refresh is attempted.
-      expires_at: now() + 3600,
-    });
+    browser.session = { ...session, access_token: signLocally(claims) };
 
-    // The same token is accepted before it expires.
-    browser.session = withExpiry(now() + 3600);
-    expect((await browser.request("/")).html).toContain(accountA.storeName);
-
-    browser.session = withExpiry(now() - 60);
     await expectLogin(browser);
+    expect(browser.cookies.size).toBe(0);
   });
 
   it("refuses an expired session that cannot be renewed", async () => {

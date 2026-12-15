@@ -13,7 +13,7 @@ import {
 const LIST = "/catalogo";
 const NEW = "/catalogo/novo";
 
-beforeAll(startApp, 60_000);
+beforeAll(() => startApp(), 60_000);
 afterAll(stopApp);
 
 const newAccount = () => createAccount(`Loja ${randomUUID()}`);

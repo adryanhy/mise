@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getEnv } from "./env";
 
 const valid = {
+  APP_URL: "http://localhost:3000",
   DATABASE_URL: "postgresql://user:pass@127.0.0.1:5432/db",
   SUPABASE_URL: "http://127.0.0.1:55421",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
@@ -23,6 +24,7 @@ function errorOf(values: Record<string, string>): Error {
 describe("getEnv", () => {
   it.each([
     { DATABASE_URL: "postgres://user:pass@127.0.0.1:5432/db" },
+    { APP_URL: "https://example.com" },
     { SUPABASE_URL: "http://localhost:55421" },
     { SUPABASE_URL: "https://auth.example.com" },
   ])("accepts %j", (values) => {
@@ -39,6 +41,9 @@ describe("getEnv", () => {
   it.each([
     ["DATABASE_URL", "not-a-url-s3cret"],
     ["DATABASE_URL", "mysql://user:s3cret@127.0.0.1/db"],
+    ["APP_URL", "http://s3cret.example.com"],
+    ["APP_URL", "https://s3cret.example.com/"],
+    ["APP_URL", "https://s3cret.example.com/painel"],
     ["SUPABASE_URL", "ftp://s3cret.example.com"],
     ["SUPABASE_URL", "http://s3cret.example.com"],
     ["SUPABASE_PUBLISHABLE_KEY", "sb_secret_s3cret"],

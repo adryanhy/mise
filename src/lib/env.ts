@@ -3,13 +3,17 @@ import { z } from "zod";
 
 const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 
+/** Passwords and tokens travel to it, so only a local address can be HTTP. */
+const siteUrl = z.url({ protocol: /^https?$/, abort: true }).refine((value) => {
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" || LOCAL_HOSTS.includes(hostname);
+});
+
 const envSchema = z.object({
+  // Compared with the Origin header, which has no path and no final slash.
+  APP_URL: siteUrl.refine((value) => new URL(value).origin === value),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  // Passwords and tokens travel to this address, so only a local one can be HTTP.
-  SUPABASE_URL: z.url({ protocol: /^https?$/, abort: true }).refine((value) => {
-    const { protocol, hostname } = new URL(value);
-    return protocol === "https:" || LOCAL_HOSTS.includes(hostname);
-  }),
+  SUPABASE_URL: siteUrl,
   // The prefix refuses an administrative key, which must never reach the app.
   SUPABASE_PUBLISHABLE_KEY: z.string().startsWith("sb_publishable_"),
 });

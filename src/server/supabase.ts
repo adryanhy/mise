@@ -15,11 +15,22 @@ export function sessionCookieOptions() {
   } as const;
 }
 
+/** The default name of the library. A long session adds ".0", ".1"... to it. */
+export function sessionCookieName() {
+  const [project] = new URL(getEnv().SUPABASE_URL).hostname.split(".");
+  return `sb-${project}-auth-token`;
+}
+
 /** Create one per request: the client holds the session of one user. */
 export function createAuthClient(cookies: CookieMethodsServer) {
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = getEnv();
   return createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     cookies,
-    cookieOptions: sessionCookieOptions(),
+    cookieOptions: { ...sessionCookieOptions(), name: sessionCookieName() },
   });
+}
+
+/** True for a refusal, and false when the Auth server is busy or out of reach. */
+export function isRefusal({ status = 0 }: { status?: number }) {
+  return status >= 400 && status < 500 && status !== 429;
 }

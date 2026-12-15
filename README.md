@@ -47,7 +47,7 @@ Painel em Next.js com PostgreSQL. Em desenvolvimento.
    npm run dev
    ```
 
-Abra http://localhost:3000 e entre com a conta criada. A rota `http://localhost:3000/api/health` deve responder `{"status":"ok"}`.
+Abra http://localhost:3000, o endereço de `APP_URL`, e entre com a conta criada. A rota `http://localhost:3000/api/health` deve responder `{"status":"ok"}`.
 
 Se o seu `.env` é de uma versão anterior, copie de novo o `.env.example`.
 
@@ -93,6 +93,8 @@ O build não precisa de banco nem de segredos.
 - Toda página, ação e rota do painel chama `requireUser`, de `src/server/auth.ts`, ou uma função que a chama. O layout e o `src/proxy.ts` não substituem essa verificação.
 - O `userId` de `withUserStore` vem sempre de `requireUser`, nunca do navegador.
 - Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e, fora de `npm run dev`, `Secure`. Nenhum código no navegador lê os tokens.
+- O formulário de login envia para `POST /api/auth/login`, e só esse endereço exato recebe senhas. Não crie ações de servidor que recebam dados de quem não entrou: elas respondem em qualquer página. Rotas públicas novas devem usar `readJsonRequest`, de `src/server/json-request.ts`, que confere caminho, origem, tipo e tamanho.
+- O `src/proxy.ts` confere a assinatura do cookie de sessão antes de qualquer chamada ao Supabase e retira o cookie recusado do pedido. A lista de chaves públicas (`src/server/auth-keys.ts`) é buscada só pela idade dela. A troca da chave está em `docs/deploy.md`.
 - A chave administrativa do Supabase não entra no `.env`: o script a lê do Supabase local.
 
 ## Configurações da loja
@@ -121,6 +123,7 @@ O build não precisa de banco nem de segredos.
 | -------------------------- | ------------------------------------------------------------- |
 | `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`               |
 | `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                  |
+| `APP_URL`                  | Endereço público do site. O login só aceita envios dele       |
 | `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local    |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa |
 

@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { createAuthClient } from "./supabase";
+import { createAuthClient, isRefusal } from "./supabase";
 import { StoreAccessError, withUserStore } from "./with-store";
 
 export type SessionUser = { id: string };
@@ -34,9 +34,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 
   // Only a refused session means "signed out". With the Auth server out of
   // reach there is no answer, and the request fails.
-  const { status = 0, code } = error ?? {};
-  if (status >= 400 && status < 500 && status !== 429) return null;
-  throw new Error(`The session could not be checked (${code ?? status})`);
+  if (error && isRefusal(error)) return null;
+  const reason = error?.code ?? error?.status ?? 0;
+  throw new Error(`The session could not be checked (${reason})`);
 });
 
 /**

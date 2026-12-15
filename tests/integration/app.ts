@@ -7,7 +7,7 @@ import { createLocalAuthAdmin } from "../../scripts/local-supabase";
 import { createStoreUser } from "../../scripts/store-user";
 
 // Runs the built application and talks to it over HTTP, as a browser without
-// JavaScript does. It needs `npm run build` and `npm run auth:start`.
+// JavaScript does. Only the login is sent as its script sends it. It needs `npm run build` and `npm run auth:start`.
 
 export type Account = { userId: string; email: string; storeName?: string };
 
@@ -53,14 +53,19 @@ export async function createAccount(storeName?: string): Promise<Account> {
   return remember({ userId: data.user.id, email });
 }
 
-export async function startApp() {
+export async function startApp(env: Record<string, string> = {}) {
   const port = await freePort();
   origin = `http://localhost:${port}`;
   app = spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "start", "-p", String(port)],
     {
-      env: { ...process.env, NODE_ENV: "production" },
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        APP_URL: origin,
+        ...env,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -71,6 +76,13 @@ export async function startApp() {
     async () => expect((await fetch(`${origin}/api/health`)).ok).toBe(true),
     { timeout: 30_000, interval: 200 },
   );
+}
+
+/** Stops only the server, to start it again in another situation. */
+export async function stopServer() {
+  const stopped = new Promise((done) => app?.once("exit", done));
+  app?.kill();
+  await stopped;
 }
 
 /** Also removes the accounts and the stores that the tests created. */
@@ -110,7 +122,11 @@ export class Browser {
     for (const line of this.setCookies) {
       const [pair = "", ...attributes] = line.split("; ");
       const name = pair.slice(0, pair.indexOf("="));
-      if (attributes.includes("Max-Age=0")) this.cookies.delete(name);
+      const isExpired = attributes.some(
+        (item) =>
+          item === "Max-Age=0" || item.startsWith("Expires=Thu, 01 Jan 1970"),
+      );
+      if (isExpired) this.cookies.delete(name);
       else this.cookies.set(name, pair.slice(name.length + 1));
     }
     const location = response.headers.get("location");
@@ -144,10 +160,14 @@ export class Browser {
 
   async signIn(
     email: string,
-    { path = "/login", secret = password, fields = {} } = {},
+    { secret = password, next }: { secret?: string; next?: string } = {},
   ) {
-    const { html } = await this.request(path);
-    return this.submit(path, html, { email, password: secret, ...fields });
+    const { html, ...response } = await this.request("/api/auth/login", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email, password: secret, next }),
+    });
+    return { ...response, answer: JSON.parse(html) };
   }
 
   get session(): Session {
@@ -186,6 +206,6 @@ type Session = {
 export async function signedIn(account: Account) {
   const browser = new Browser();
   const { status } = await browser.signIn(account.email);
-  expect(status).toBe(303);
+  expect(status).toBe(200);
   return browser;
 }
