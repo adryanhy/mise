@@ -15,6 +15,7 @@ import {
 } from "@/server/schedule/availability";
 import {
   getScheduleSettings,
+  listOverLimitDates,
   removeCapacityException,
   setCapacityException,
   updateScheduleSettings,
@@ -197,6 +198,67 @@ describe("getScheduleSettings", () => {
 
   it("refuses a user without a store", async () => {
     await expect(getScheduleSettings(randomUUID())).rejects.toBeInstanceOf(
+      StoreAccessError,
+    );
+  });
+});
+
+describe("listOverLimitDates", () => {
+  it("lists the dates from today on above the limit, in the current mode", async () => {
+    await save({ weekdays: everyDay({ ...open, capacity: 1 }) });
+    const { variantId } = await variant();
+    const heavy = [{ variantId, quantity: 2, agendaWeight: 3 }];
+    // Yesterday, today at the limit, Tuesday above it, Wednesday cancelled.
+    await order("2026-12-13", heavy);
+    await order("2026-12-13", heavy);
+    await order(MONDAY, heavy);
+    await order(TUESDAY, heavy);
+    await order(TUESDAY, heavy);
+    await order(WEDNESDAY, heavy);
+    await order(WEDNESDAY, heavy, { status: "cancelled" });
+    const foreign = await variant({}, storeB);
+    for (let i = 0; i < 3; i += 1) {
+      await order(
+        TUESDAY,
+        [{ variantId: foreign.variantId, quantity: 1, agendaWeight: 1 }],
+        { store: storeB },
+      );
+    }
+
+    expect(await listOverLimitDates(storeA.userId, NOW)).toEqual([
+      { date: TUESDAY, used: 2, capacity: 1 },
+    ]);
+
+    await save({
+      capacityMode: "units",
+      confirmedOverLimit: [
+        { date: MONDAY, used: 6, capacity: 1 },
+        { date: TUESDAY, used: 12, capacity: 1 },
+        { date: WEDNESDAY, used: 6, capacity: 1 },
+      ],
+    });
+    await setCapacityException(
+      storeA.userId,
+      { date: WEDNESDAY, capacity: 6 },
+      NOW,
+    );
+    expect(await listOverLimitDates(storeA.userId, NOW)).toEqual([
+      { date: MONDAY, used: 6, capacity: 1 },
+      { date: TUESDAY, used: 12, capacity: 1 },
+    ]);
+  });
+
+  it("counts a closed date with orders as above the limit", async () => {
+    const { variantId } = await variant();
+    await order(TUESDAY, [{ variantId, quantity: 1, agendaWeight: 1 }]);
+
+    expect(await listOverLimitDates(storeA.userId, NOW)).toEqual([
+      { date: TUESDAY, used: 1, capacity: 0 },
+    ]);
+  });
+
+  it("refuses a user without a store", async () => {
+    await expect(listOverLimitDates(randomUUID())).rejects.toBeInstanceOf(
       StoreAccessError,
     );
   });
