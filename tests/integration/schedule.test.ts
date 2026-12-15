@@ -896,7 +896,9 @@ describe("store isolation", () => {
         }),
     ],
     [
-      "an order, which comes only with the reservation",
+      // The reservation inserts orders only with a raw INSERT, which leaves out
+      // the dates that Prisma sends: the creation time is never the caller's.
+      "an order through Prisma, which sends the creation time",
       /denied|negada/,
       (tx) =>
         tx.order.create({
@@ -913,12 +915,12 @@ describe("store isolation", () => {
         }),
     ],
     [
-      "an order item",
-      /denied|negada/,
+      "an order item in the other store",
+      /row-level security/,
       (tx) =>
         tx.orderItem.create({
           data: {
-            storeId: storeA.id,
+            storeId: storeB.id,
             orderId: randomUUID(),
             variantId: randomUUID(),
             quantity: 1,

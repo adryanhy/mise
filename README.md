@@ -112,8 +112,16 @@ O build não precisa de banco nem de segredos.
 - O limite do dia é a exceção da data ou, sem ela, o do dia da semana. Limite nulo, limite `0` ou dia sem horário fecha o dia. Uma exceção troca só o limite, nunca o horário.
 - No modo `orders`, cada pedido ocupa 1 vaga. No modo `units`, ocupa a soma de quantidade × peso copiado no pedido. Pedidos cancelados não contam.
 - Mudar limite, horário, peso ou modo nunca altera pedidos já aceitos. Trocar o modo com datas acima do limite pede confirmação da lista calculada no servidor.
-- As gravações de horários e exceções usam a trava da loja (`src/server/store/lock.ts`), a mesma que a reserva de pedidos vai usar.
+- As gravações de horários, exceções e preços usam a trava da loja (`src/server/store/lock.ts`), a mesma da reserva de pedidos.
 - `src/server/schedule/availability.ts` não chama IA: confere uma data, acha a próxima livre em até 90 dias e simula a troca de modo sem gravar.
+
+## Reserva de pedidos
+
+- `src/server/orders/reserve.ts` é o único caminho que cria pedidos. Trava a loja e só depois lê limite, preços, taxa e ocupação, tudo na mesma transação e sem chamada de rede.
+- Preço, nome, peso, taxa e percentual do sinal vêm do banco e são copiados no pedido. O total é itens + taxa; o sinal é total × pontos-base ÷ 10000, com meio centavo para cima.
+- A mesma chave de aceite com os mesmos dados devolve o pedido existente; com outros dados, `KEY_REUSED`.
+- Espera pela trava passa de 5 s → `ReservationBusyError`, que pode ser repetida.
+- O papel do app só insere as colunas que a reserva preenche: situação e datas de criação ficam com o banco.
 
 ## Variáveis de ambiente
 

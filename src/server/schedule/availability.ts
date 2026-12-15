@@ -39,7 +39,7 @@ export type NextDateResult =
  */
 export const SEARCH_DAYS = 90;
 
-const slotItemsSchema = z
+export const slotItemsSchema = z
   .array(
     z.object({
       variantId: z.uuid(),
@@ -189,7 +189,7 @@ export async function previewModeChange(
  * The store of the context. Row level security shows only that one; the filter
  * by store in every query below is a second barrier.
  */
-async function currentStoreId(tx: Tx): Promise<string> {
+export async function currentStoreId(tx: Tx): Promise<string> {
   const stores = await tx.store.findMany({ select: { id: true }, take: 2 });
   if (stores.length !== 1 || !stores[0]) {
     throw new Error("Expected exactly one store in the context");
