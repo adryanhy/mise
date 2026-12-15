@@ -16,3 +16,22 @@ A lista de chaves fica em memória e é atualizada a cada 10 minutos. Para troca
 4. Só revogue a antiga depois que as sessões assinadas por ela forem renovadas, ou seja, depois do prazo de validade do token.
 
 Se as chaves ficarem fora do ar, a lista anterior vale por até 1 hora. Sem lista, o painel manda ao login e o login responde que está indisponível. A sessão continua no navegador e volta quando as chaves voltarem.
+
+## Recuperação de senha
+
+O `supabase/config.toml` vale só para o ambiente local. No painel do projeto publicado, repita:
+
+| Ajuste                                                | Valor                                                    |
+| ----------------------------------------------------- | -------------------------------------------------------- |
+| URL do site                                           | O mesmo valor de `APP_URL`                               |
+| Modelo do e-mail de recuperação                       | Assunto e conteúdo de `supabase/templates/recovery.html` |
+| Validade dos links de e-mail                          | 1800 segundos (30 minutos)                               |
+| Intervalo mínimo entre e-mails para a mesma conta     | 300 segundos (5 minutos)                                 |
+| Tamanho mínimo da senha                               | 12 caracteres                                            |
+| Pedir a senha atual ou nova entrada para trocar senha | Desligado                                                |
+
+- O link do e-mail usa a URL do site, nunca o endereço do pedido. Ela não pode terminar com barra.
+- O assunto do e-mail é "Crie uma nova senha no Mise".
+- A validade é um ajuste único do Supabase: ela vale também para os outros links de e-mail, como o convite.
+- O envio real de e-mails ainda não está configurado.
+- Nos logs, `password_reset_sessions_not_ended` significa que a senha mudou, mas outros acessos da conta podem continuar abertos até uma nova troca.

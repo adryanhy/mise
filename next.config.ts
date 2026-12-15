@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
       ],
     },
+    // The link of the e-mail has a code that changes the password.
+    ...["/recuperar-senha", "/nova-senha"].map((source) => ({
+      source,
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+    })),
   ],
 };
 

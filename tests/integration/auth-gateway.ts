@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+type LinkSession = { access_token: string; refresh_token: string };
+
 /**
  * Stands between the application and the local Supabase, to count what reaches
  * it and to simulate a failure.
@@ -11,8 +13,11 @@ export async function startAuthGateway() {
     url: "",
     /** Paths that the application asked for. */
     calls: [] as string[],
+    /** The session that the last link opened. It never leaves the server. */
+    linkSession: undefined as LinkSession | undefined,
     /** Gives the status to answer with, instead of asking the Supabase. */
-    failure: (path: string): number | undefined => void path,
+    failure: (path: string): number | undefined | Promise<number | undefined> =>
+      void path,
     get keyCalls() {
       return this.calls.filter((path) => path.endsWith("/jwks.json")).length;
     },
@@ -29,7 +34,7 @@ export async function startAuthGateway() {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
 
-    const status = gateway.failure(path);
+    const status = await gateway.failure(path);
     if (status) {
       response.writeHead(status, { "content-type": "application/json" });
       response.end('{"code":"simulated","message":"simulated"}');
@@ -45,10 +50,14 @@ export async function startAuthGateway() {
       headers,
       body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
     });
+    const text = await answer.text();
+    if (path.endsWith("/verify") && answer.ok) {
+      gateway.linkSession = JSON.parse(text);
+    }
     response.writeHead(answer.status, {
       "content-type": answer.headers.get("content-type") ?? "text/plain",
     });
-    response.end(await answer.text());
+    response.end(text);
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   gateway.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

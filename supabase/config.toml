@@ -33,6 +33,19 @@ minimum_password_length = 12
 # O provedor fica ligado para o login. Quem barra conta nova é enable_signup.
 enabled = true
 enable_confirmations = true
+# Um e-mail por conta a cada 5 minutos, e links que valem 30 minutos. O projeto
+# publicado precisa dos mesmos valores: veja docs/deploy.md.
+max_frequency = "5m"
+otp_expiry = 1800
+
+[auth.email.template.recovery]
+subject = "Crie uma nova senha no Mise"
+content_path = "./supabase/templates/recovery.html"
+
+# O Supabase conta por endereço IP, e os testes usam muitos links seguidos. O
+# projeto publicado mantém o padrão, que é menor.
+[auth.rate_limit]
+token_verifications = 300
 
 [auth.sms]
 enabled = false
@@ -43,8 +56,10 @@ enabled = false
 [studio]
 enabled = false
 
+# Caixa de e-mail local. Nenhuma mensagem sai desta máquina.
 [local_smtp]
-enabled = false
+enabled = true
+port = 55424
 
 [storage]
 enabled = false

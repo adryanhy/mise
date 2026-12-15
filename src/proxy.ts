@@ -3,6 +3,7 @@ import { checkSessionCookie, isSessionCookie } from "@/server/session-cookie";
 import { createAuthClient, sessionCookieOptions } from "@/server/supabase";
 
 const PRIVATE = "private, no-store";
+const PUBLIC_PAGES = ["/login", "/recuperar-senha", "/nova-senha"];
 
 /** Hides the session from the rest of the application. */
 function withoutSession(request: NextRequest, deleteCookies: boolean) {
@@ -59,7 +60,7 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Actions and routes answer for themselves: a redirect here would break them.
   const isRead = request.method === "GET" || request.method === "HEAD";
-  if (isSignedIn || pathname === "/login" || !isRead) return response;
+  if (isSignedIn || PUBLIC_PAGES.includes(pathname) || !isRead) return response;
 
   const url = request.nextUrl.clone();
   url.pathname = "/login";

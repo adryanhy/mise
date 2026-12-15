@@ -2,7 +2,12 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { createAuthClient, isRefusal } from "./supabase";
+import {
+  createAuthClient,
+  isRefusal,
+  sessionCookieName,
+  sessionCookieOptions,
+} from "./supabase";
 import { StoreAccessError, withUserStore } from "./with-store";
 
 export type SessionUser = { id: string };
@@ -21,6 +26,18 @@ export async function createSessionClient() {
       }
     },
   });
+}
+
+/**
+ * Deletes the session of this browser, in actions and routes. It uses fixed
+ * names, because the proxy may have hidden the cookies from here.
+ */
+export async function deleteSessionCookies() {
+  const cookieStore = await cookies();
+  const name = sessionCookieName();
+  const parts = Array.from({ length: 10 }, (_, part) => `${name}.${part}`);
+  const options = { ...sessionCookieOptions(), expires: new Date(0) };
+  for (const item of [name, ...parts]) cookieStore.set(item, "", options);
 }
 
 /**
