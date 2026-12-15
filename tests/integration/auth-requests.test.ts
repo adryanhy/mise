@@ -101,6 +101,23 @@ async function sendToAction(browser: Browser, path: string, action: string) {
   });
 }
 
+/** The same session as the library keeps it when it is too long for one cookie. */
+function inParts({ session }: Browser) {
+  const value = `base64-${encode(session)}`;
+  const size = Math.ceil(value.length / 3);
+  return withCookies({
+    [`${real.name}.0`]: value.slice(0, size),
+    [`${real.name}.1`]: value.slice(size, 2 * size),
+    [`${real.name}.2`]: value.slice(2 * size),
+  });
+}
+
+/** The panel as the person has it open, with the button to sign out. */
+async function openPanel() {
+  const browser = await signedIn(account);
+  return { browser, html: (await browser.request("/")).html };
+}
+
 describe("the login address", () => {
   it("is the only way to send a password", async () => {
     expect(actions.length).toBeGreaterThan(0);
@@ -378,23 +395,74 @@ describe("a real session", () => {
   });
 
   it("is accepted in parts", async () => {
-    const { session } = await signedIn(account);
-    const value = `base64-${encode(session)}`;
-    const browser = withCookies({
-      [`${real.name}.0`]: value.slice(0, 500),
-      [`${real.name}.1`]: value.slice(500),
-    });
+    const browser = inParts(await signedIn(account));
 
     expect((await browser.request("/")).status).toBe(200);
   });
 
-  it("is refused after it ends", async () => {
-    const browser = await signedIn(account);
-    const copy = withCookies(Object.fromEntries(browser.cookies));
-    await browser.submit("/", (await browser.request("/")).html);
+  it.each([false, true])(
+    "is refused after it ends (in parts: %s)",
+    async (split) => {
+      const { browser: whole, html } = await openPanel();
+      const browser = split ? inParts(whole) : whole;
+      const copy = withCookies(Object.fromEntries(browser.cookies));
+      gateway.calls = [];
+      const answer = await browser.submit("/", html);
 
-    expect((await copy.request("/")).location).toBe("/login");
-    expect((await copy.request("/login")).status).toBe(200);
+      expect(answer.location).toBe("/login");
+      expect(gateway.otherCalls).toEqual(["/auth/v1/logout?scope=local"]);
+      expect(browser.cookies.size).toBe(0);
+      expect((await copy.request("/")).location).toBe("/login");
+      expect((await copy.request("/login")).status).toBe(200);
+    },
+  );
+});
+
+describe("signing out", () => {
+  it.each([
+    ["whole", false, false],
+    ["in parts", true, false],
+    ["expired", false, true],
+  ])(
+    "works without the Supabase (cookie %s)",
+    async (_name, split, expired) => {
+      const { browser: whole, html } = await openPanel();
+      if (expired) {
+        whole.session = { ...whole.session, expires_at: now() - 60 };
+      }
+      const browser = split ? inParts(whole) : whole;
+      gateway.calls = [];
+      gateway.failure = () => 503;
+      const answer = await browser.submit("/", html);
+
+      expect(answer.status).toBe(303);
+      expect(answer.location).toBe("/login");
+      expect(gateway.otherCalls.length).toBeGreaterThan(0);
+      expect(gateway.keyCalls).toBe(0);
+      expect(browser.cookies.size).toBe(0);
+
+      gateway.failure = () => undefined;
+      expect((await browser.request("/")).location).toBe("/login");
+    },
+    90_000,
+  );
+
+  it("goes to the login without asking the Supabase when there is no cookie", async () => {
+    const { html } = await openPanel();
+    gateway.calls = [];
+    const answer = await new Browser().submit("/", html);
+
+    expect(answer.status).toBe(303);
+    expect(answer.location).toBe("/login");
+    expect(gateway.calls).toEqual([]);
+  });
+
+  it("is not accepted from another site", async () => {
+    const { browser, html } = await openPanel();
+    const other = { origin: "https://example.com" };
+    await browser.submit("/", html, {}, other);
+
+    expect((await browser.request("/")).status).toBe(200);
   });
 });
 
@@ -403,6 +471,8 @@ describe("without the public keys", () => {
   it("keeps the session in the browser until they come back", async () => {
     const browser = await signedIn(account);
     const before = new Map(browser.cookies);
+    const { browser: whole, html } = await openPanel();
+    const leaving = [whole, inParts(await signedIn(account))];
     await stopServer();
     gateway.failure = (path) => (path.endsWith("jwks.json") ? 503 : undefined);
     await startApp({ SUPABASE_URL: gateway.url });
@@ -416,7 +486,12 @@ describe("without the public keys", () => {
     const login = await browser.signIn(account.email);
     expect(login.status).toBe(503);
     expect(login.answer).toEqual({ ok: false, reason: "unavailable" });
-    await sendToAction(browser, "/", actions[0] ?? "");
+    for (const person of leaving) {
+      const answer = await person.submit("/", html);
+      expect(answer.status).toBe(303);
+      expect(answer.location).toBe("/login");
+      expect(person.cookies.size).toBe(0);
+    }
 
     expect(gateway.otherCalls).toEqual([]);
     // One for the proxy and one for the login: the next one waits 1 minute.
@@ -426,6 +501,9 @@ describe("without the public keys", () => {
     gateway.failure = () => undefined;
     await new Promise((done) => setTimeout(done, 61_000));
     expect((await browser.request("/catalogo")).status).toBe(200);
+    for (const person of leaving) {
+      expect((await person.request("/")).location).toBe("/login");
+    }
     expect((await new Browser().signIn(account.email)).status).toBe(200);
   }, 120_000);
 });

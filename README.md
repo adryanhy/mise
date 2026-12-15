@@ -90,7 +90,7 @@ O build não precisa de banco nem de segredos.
 ## Login e sessão
 
 - Não há cadastro aberto. As contas nascem só por `npm run user:create`, que funciona apenas em ambiente local.
-- Toda página, ação e rota do painel chama `requireUser`, de `src/server/auth.ts`, ou uma função que a chama. O layout e o `src/proxy.ts` não substituem essa verificação.
+- Toda página, ação e rota do painel chama `requireUser`, de `src/server/auth.ts`, ou uma função que a chama. O layout e o `src/proxy.ts` não substituem essa verificação. A única exceção é `signOut`: ela só retira acesso e precisa apagar a sessão do navegador mesmo com o Supabase fora do ar.
 - O `userId` de `withUserStore` vem sempre de `requireUser`, nunca do navegador.
 - Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e, fora de `npm run dev`, `Secure`. Nenhum código no navegador lê os tokens.
 - O formulário de login envia para `POST /api/auth/login`, e só esse endereço exato recebe senhas. Não crie ações de servidor que recebam dados de quem não entrou: elas respondem em qualquer página. Rotas públicas novas devem usar `readJsonRequest`, de `src/server/json-request.ts`, que confere caminho, origem, tipo e tamanho.
