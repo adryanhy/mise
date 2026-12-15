@@ -1,11 +1,13 @@
 import { AuthApiError } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSessionClient } from "@/server/auth";
-import { sessionCookieName } from "@/server/supabase";
 import { signOut } from "./actions";
 
 const steps = vi.hoisted(() => [] as string[]);
 const setCookie = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({ SUPABASE_URL: "https://project.example.com" }),
+}));
 vi.mock("@/server/auth", () => ({ createSessionClient: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: setCookie }) }));
 vi.mock("next/navigation", () => ({
@@ -33,7 +35,7 @@ beforeEach(() => {
 
 /** Every cookie that can hold the session, all of them deleted. */
 function expectNoCookies() {
-  const name = sessionCookieName();
+  const name = "sb-project-auth-token";
   const names = [name, ...[..."0123456789"].map((part) => `${name}.${part}`)];
   expect(setCookie.mock.calls.map(([item]) => item)).toEqual(names);
   for (const [, value, options] of setCookie.mock.calls) {
