@@ -50,6 +50,8 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     env:
+      # The tests that start the application replace it with the real port.
+      APP_URL: http://localhost:3000
       # Throwaway database that exists only during this job.
       DATABASE_URL: postgresql://app_runtime:app_runtime_ci@127.0.0.1:5432/mise?schema=app
       DATABASE_MIGRATION_URL: postgresql://mise:mise_ci@127.0.0.1:5432/mise?schema=app

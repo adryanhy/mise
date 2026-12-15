@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSessionUser, requireUser } from "./auth";
 
 const getUser = vi.hoisted(() => vi.fn());
-vi.mock("./supabase", () => ({
+vi.mock("./supabase", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./supabase")>()),
   createAuthClient: () => ({ auth: { getUser } }),
 }));
 vi.mock("next/headers", () => ({ cookies: async () => new Map() }));

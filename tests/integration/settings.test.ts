@@ -21,7 +21,7 @@ const PIX_KEY = "chave.exemplo@example.com";
 
 type Input = Parameters<typeof updateStoreSettings>[1];
 
-beforeAll(startApp, 60_000);
+beforeAll(() => startApp(), 60_000);
 
 afterAll(async () => {
   await stopApp();
