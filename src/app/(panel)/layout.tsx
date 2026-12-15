@@ -25,9 +25,12 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
           </form>
           {store && (
             // In its own row: the name of the store can be long.
-            <nav aria-label="Painel" className="flex w-full gap-x-4">
+            <nav aria-label="Painel" className="flex w-full flex-wrap gap-x-4">
               <Link href="/catalogo" className={linkClass}>
                 Catálogo
+              </Link>
+              <Link href="/capacidade" className={linkClass}>
+                Capacidade
               </Link>
               <Link href="/configuracoes" className={linkClass}>
                 Configurações

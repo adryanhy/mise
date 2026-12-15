@@ -14,7 +14,6 @@ import {
   type CapacityExceptionInput,
   type CapacityMode,
   type OverLimitDate,
-  type ScheduleSettingsInput,
   type WeekdaySchedule,
 } from "@/lib/validation/schedule";
 import { previewModeChange } from "@/server/schedule/availability";
@@ -92,12 +91,31 @@ export async function getScheduleSettings(
 }
 
 /**
+ * Dates from today on that already have more places taken than their limit,
+ * in the current mode. They keep their orders and only take no new ones.
+ * `userId` always comes from `requireUser`.
+ */
+export async function listOverLimitDates(
+  userId: string,
+  now: Date = new Date(),
+): Promise<OverLimitDate[]> {
+  return withUserStore(userId, async (tx, storeId) => {
+    const { capacityMode } = await tx.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: { capacityMode: true },
+    });
+    return previewModeChange(tx, capacityMode, now);
+  });
+}
+
+/**
  * Saves the mode and the week. Existing orders never change: a date above the
  * new limit only takes no new orders. `userId` always comes from `requireUser`.
+ * `input` is checked here, against `scheduleSettingsSchema`.
  */
 export async function updateScheduleSettings(
   userId: string,
-  input: ScheduleSettingsInput,
+  input: unknown,
   now: Date = new Date(),
 ): Promise<UpdateScheduleResult> {
   const parsed = scheduleSettingsSchema.safeParse(input);
@@ -119,8 +137,18 @@ export async function updateScheduleSettings(
     }
 
     if (capacityMode !== current.capacityMode) {
-      const overLimit = await previewModeChange(tx, capacityMode, now);
-      if (!sameDates(overLimit, confirmedOverLimit ?? [])) {
+      // With the limits sent now, which are saved together with the mode.
+      const overLimit = await previewModeChange(
+        tx,
+        capacityMode,
+        now,
+        weekdays,
+      );
+      // An empty list leaves nothing to confirm, even after an older one.
+      if (
+        overLimit.length > 0 &&
+        !sameDates(overLimit, confirmedOverLimit ?? [])
+      ) {
         return { ok: false, reason: "CONFIRM_MODE_CHANGE", overLimit };
       }
     }
