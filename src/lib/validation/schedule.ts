@@ -69,7 +69,8 @@ export const scheduleSettingsSchema = z.object({
    * Dates above the limit with the new mode, as the user confirmed them. Needed
    * only when the mode changes, and must match the list on the server.
    */
-  confirmedOverLimit: z.array(overLimitDateSchema).optional(),
+  // Well above the 91 dates that the search can return.
+  confirmedOverLimit: z.array(overLimitDateSchema).max(1000).optional(),
 });
 
 export type ScheduleSettingsInput = z.input<typeof scheduleSettingsSchema>;

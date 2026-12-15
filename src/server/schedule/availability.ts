@@ -33,7 +33,10 @@ export type SlotResult =
 export type NextDateResult =
   { date: string } | { none: "EXCEEDS_EVERY_DAY" | "NOT_FOUND" };
 
-/** How far `findNextDate` looks, in days after the first candidate. */
+/**
+ * How far `findNextDate` looks, in days after the first candidate, inclusive:
+ * 91 dates, from `max(from, today)` to that date + 90.
+ */
 export const SEARCH_DAYS = 90;
 
 const slotItemsSchema = z

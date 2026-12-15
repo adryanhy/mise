@@ -341,6 +341,29 @@ describe("updateScheduleSettings", () => {
     expect((await snapshot()).orders).toEqual(before.orders);
   });
 
+  it("refuses a confirmation with more than 1000 dates, without writing", async () => {
+    const current = await settings();
+    const confirmedOverLimit = Array.from({ length: 1001 }, () => ({
+      date: TUESDAY,
+      used: 2,
+      capacity: 1,
+    }));
+    const before = await snapshot();
+
+    expect(
+      await updateScheduleSettings(
+        storeA.userId,
+        { ...current, capacityMode: "units", confirmedOverLimit },
+        NOW,
+      ),
+    ).toMatchObject({
+      ok: false,
+      reason: "INVALID",
+      issues: [expect.objectContaining({ path: ["confirmedOverLimit"] })],
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("changes the mode without a confirmation when no date is above the limit", async () => {
     await save({ weekdays: everyDay(open) });
 
@@ -389,7 +412,7 @@ describe("capacity exceptions", () => {
     ]);
 
     expect(
-      await removeCapacityException(storeA.userId, { date: TUESDAY }),
+      await removeCapacityException(storeA.userId, { date: TUESDAY }, NOW),
     ).toEqual({ ok: true });
     expect((await settings()).exceptions).toEqual([
       { date: MONDAY, capacity: 7 },
@@ -405,6 +428,24 @@ describe("capacity exceptions", () => {
         { date: "2026-12-13", capacity: 3 },
         NOW,
       ),
+    ).toEqual({
+      ok: false,
+      reason: "INVALID",
+      issues: [
+        { path: ["date"], message: "Escolha uma data de hoje em diante." },
+      ],
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("does not remove the exception of a past date", async () => {
+    await admin.capacityException.create({
+      data: { storeId: storeA.id, date: toDbDate("2026-12-13"), capacity: 1 },
+    });
+    const before = await snapshot();
+
+    expect(
+      await removeCapacityException(storeA.userId, { date: "2026-12-13" }, NOW),
     ).toEqual({
       ok: false,
       reason: "INVALID",
@@ -431,7 +472,7 @@ describe("capacity exceptions", () => {
     );
     const before = await snapshot();
 
-    await removeCapacityException(storeA.userId, { date: TUESDAY });
+    await removeCapacityException(storeA.userId, { date: TUESDAY }, NOW);
     expect(await snapshot()).toEqual(before);
     expect((await settings(storeB)).exceptions).toEqual([
       { date: TUESDAY, capacity: 3 },

@@ -85,6 +85,36 @@ describe("scheduleSettingsSchema", () => {
   );
 });
 
+describe("confirmedOverLimit", () => {
+  const dates = (length: number) =>
+    Array.from({ length }, () => ({
+      date: "2027-01-05",
+      used: 2,
+      capacity: 1,
+    }));
+
+  it("accepts up to 1000 dates", () => {
+    expect(
+      scheduleSettingsSchema.safeParse({
+        ...settings,
+        confirmedOverLimit: dates(1000),
+      }).success,
+    ).toBe(true);
+  });
+
+  it("refuses 1001 dates", () => {
+    const result = scheduleSettingsSchema.safeParse({
+      ...settings,
+      confirmedOverLimit: dates(1001),
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map(({ path }) => path)).toEqual([
+      ["confirmedOverLimit"],
+    ]);
+  });
+});
+
 describe("capacityExceptionSchema", () => {
   it("accepts zero, which closes the day", () => {
     const exception = { date: "2028-02-29", capacity: 0 };

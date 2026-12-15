@@ -164,15 +164,7 @@ export async function setCapacityException(
   const parsed = capacityExceptionSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { date, capacity } = parsed.data;
-  if (date < businessNow(now).date) {
-    return {
-      ok: false,
-      reason: "INVALID",
-      issues: [
-        { path: ["date"], message: "Escolha uma data de hoje em diante." },
-      ],
-    };
-  }
+  if (date < businessNow(now).date) return pastDate();
 
   await withUserStore(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
@@ -190,9 +182,11 @@ export async function setCapacityException(
 export async function removeCapacityException(
   userId: string,
   input: z.input<typeof removeCapacityExceptionSchema>,
+  now: Date = new Date(),
 ): Promise<CapacityExceptionResult> {
   const parsed = removeCapacityExceptionSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+  if (parsed.data.date < businessNow(now).date) return pastDate();
 
   await withUserStore(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
@@ -201,6 +195,17 @@ export async function removeCapacityException(
     });
   });
   return { ok: true };
+}
+
+/** Past dates stay as they were, for the orders already taken on them. */
+function pastDate(): Invalid {
+  return {
+    ok: false,
+    reason: "INVALID",
+    issues: [
+      { path: ["date"], message: "Escolha uma data de hoje em diante." },
+    ],
+  };
 }
 
 function invalid(error: z.ZodError): Invalid {
