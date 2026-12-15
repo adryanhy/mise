@@ -8,7 +8,10 @@ const setCookie = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/env", () => ({
   getEnv: () => ({ SUPABASE_URL: "https://project.example.com" }),
 }));
-vi.mock("@/server/auth", () => ({ createSessionClient: vi.fn() }));
+vi.mock("@/server/auth", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createSessionClient: vi.fn(),
+}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: setCookie }) }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {

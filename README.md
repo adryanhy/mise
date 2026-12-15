@@ -53,7 +53,9 @@ Se o seu `.env` é de uma versão anterior, copie de novo o `.env.example`.
 
 O banco local usa a porta `55432`, só em `127.0.0.1`, para não disputar com outro PostgreSQL da máquina. Para parar, use `docker compose down`. Com `-v`, os dados locais também são apagados.
 
-O Supabase local roda separado desse banco e só cuida do login. Ele usa as portas `55421` e `55422` e para com `npm run auth:stop`. O Supabase abre essas portas para a rede da máquina, com chaves padrão conhecidas: use só dados de exemplo e pare o serviço quando não estiver usando.
+O Supabase local roda separado desse banco e só cuida do login. Ele usa as portas `55421`, `55422` e `55424` e para com `npm run auth:stop`. O Supabase abre essas portas para a rede da máquina, com chaves padrão conhecidas: use só dados de exemplo e pare o serviço quando não estiver usando.
+
+Os e-mails locais não saem da máquina: abra http://localhost:55424 para ler. O link de recuperação de senha aponta para http://localhost:3000. Se o Supabase local já estava em execução antes de uma mudança em `supabase/`, pare e suba de novo.
 
 ## Como testar
 
@@ -95,6 +97,9 @@ O build não precisa de banco nem de segredos.
 - Os cookies de sessão são `HttpOnly`, `SameSite=Lax` e, fora de `npm run dev`, `Secure`. Nenhum código no navegador lê os tokens.
 - O formulário de login envia para `POST /api/auth/login`, e só esse endereço exato recebe senhas. Não crie ações de servidor que recebam dados de quem não entrou: elas respondem em qualquer página. Rotas públicas novas devem usar `readJsonRequest`, de `src/server/json-request.ts`, que confere caminho, origem, tipo e tamanho.
 - O `src/proxy.ts` confere a assinatura do cookie de sessão antes de qualquer chamada ao Supabase e retira o cookie recusado do pedido. A lista de chaves públicas (`src/server/auth-keys.ts`) é buscada só pela idade dela. A troca da chave está em `docs/deploy.md`.
+- A recuperação de senha responde sempre igual, com ou sem conta, e só depois chama o Supabase. O intervalo de 5 minutos por conta é do próprio Supabase (`supabase/config.toml`).
+- O código do link fica depois do `#`, então não chega ao servidor ao abrir a página. A tela o tira da barra, guarda só na memória e o envia junto com a senha nova. Abrir o link não gasta o código.
+- A troca (`src/server/reset-password.ts`) encerra todas as sessões da conta, mesmo quando a troca falha, e não abre nenhuma. Só responde sucesso se o encerramento for confirmado.
 - A chave administrativa do Supabase não entra no `.env`: o script a lê do Supabase local.
 
 ## Configurações da loja

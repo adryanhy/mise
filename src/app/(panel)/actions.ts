@@ -1,9 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createSessionClient } from "@/server/auth";
-import { sessionCookieName, sessionCookieOptions } from "@/server/supabase";
+import { createSessionClient, deleteSessionCookies } from "@/server/auth";
 
 /** Ends the session on the Auth server, if it can. */
 async function endSession() {
@@ -24,13 +22,6 @@ async function endSession() {
  */
 export async function signOut() {
   await endSession();
-
-  // By fixed names, because the proxy may have hidden the cookies from here.
-  const cookieStore = await cookies();
-  const name = sessionCookieName();
-  const parts = Array.from({ length: 10 }, (_, part) => `${name}.${part}`);
-  const options = { ...sessionCookieOptions(), expires: new Date(0) };
-  for (const item of [name, ...parts]) cookieStore.set(item, "", options);
-
+  await deleteSessionCookies();
   redirect("/login");
 }
