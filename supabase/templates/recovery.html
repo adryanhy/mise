@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body style="font-family: sans-serif; color: #171717">
+    <h1 style="font-size: 20px">Crie uma nova senha</h1>
+    <p>
+      Recebemos um pedido para trocar a senha da sua conta no Mise. O link vale
+      por 30 minutos e só pode ser usado uma vez.
+    </p>
+    <p>
+      <a href="{{ .SiteURL }}/nova-senha#token_hash={{ .TokenHash }}"
+        >Criar nova senha</a
+      >
+    </p>
+    <p>
+      Se você não fez este pedido, ignore este e-mail. Sua senha continua a
+      mesma.
+    </p>
+  </body>
+</html>

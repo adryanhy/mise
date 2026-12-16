@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -27,6 +28,18 @@ export function createAuthClient(cookies: CookieMethodsServer) {
   return createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     cookies,
     cookieOptions: { ...sessionCookieOptions(), name: sessionCookieName() },
+  });
+}
+
+/** Keeps its session only in memory. It neither reads nor writes cookies. */
+export function createTemporaryClient() {
+  const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = getEnv();
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
   });
 }
 

@@ -1,22 +1,14 @@
 "use client";
 
-import { useState, useSyncExternalStore, type SubmitEvent } from "react";
+import Link from "next/link";
+import { useState, type SubmitEvent } from "react";
+import { buttonClass, inputClass, linkClass, useIsReady } from "../form-parts";
 import { requestLogin } from "./request-login";
-
-const inputClass =
-  "mt-1 block w-full rounded-lg border border-neutral-500 bg-white px-3 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
-
-const noSubscription = () => () => {};
 
 export function LoginForm({ next }: { next: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
-  // False in the HTML from the server: without JavaScript the form cannot work.
-  const isReady = useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  );
+  const isReady = useIsReady();
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,10 +75,13 @@ export function LoginForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={!isReady || isPending}
-        className="w-full rounded-lg bg-neutral-900 px-4 py-3 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-60"
+        className={buttonClass}
       >
         {isPending ? "Entrando..." : "Entrar"}
       </button>
+      <Link href="/recuperar-senha" className={linkClass}>
+        Esqueci a senha
+      </Link>
     </form>
   );
 }
