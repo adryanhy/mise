@@ -87,8 +87,30 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: $VERCEL link --yes --project mise --scope "$VERCEL_SCOPE"
 
+      # Only the top of main is published. When the CI of an older commit ends
+      # after the CI of a newer one, the older commit stops here, with success.
+      - name: Check that the commit is the top of main
+        id: top
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          top=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ -z "$top" ]; then
+            echo "::error::The top of main could not be read"
+            exit 1
+          fi
+          if [ "$top" = "$SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            message="Commit $SHA is no longer the top of main; the newer commit is published."
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # Names only: the list never shows the values.
       - name: Check the variables of the site
+        if: steps.top.outputs.latest == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -103,6 +125,7 @@ jobs:
           exit "$missing"
 
       - name: Migrate the database
+        if: steps.top.outputs.latest == 'true'
         env:
           DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
         run: |
@@ -113,19 +136,45 @@ jobs:
           npx prisma migrate deploy
 
       - name: Download the settings of the project
+        if: steps.top.outputs.latest == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: $VERCEL pull --yes --environment production --scope "$VERCEL_SCOPE"
 
       - name: Build
+        if: steps.top.outputs.latest == 'true'
         run: $VERCEL build --prod
 
+      # The migration and the build take minutes, so main may have moved. The
+      # migration that already ran works with the version before it.
+      - name: Check again that the commit is the top of main
+        id: top_again
+        if: steps.top.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          top=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ -z "$top" ]; then
+            echo "::error::The top of main could not be read"
+            exit 1
+          fi
+          if [ "$top" = "$SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            message="Commit $SHA is no longer the top of main; the newer commit is published."
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Publish
+        if: steps.top_again.outputs.latest == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: $VERCEL deploy --prebuilt --prod --scope "$VERCEL_SCOPE"
 
       - name: Check the health of the site
+        if: steps.top_again.outputs.latest == 'true'
         run: |
           app_url=$(sed -n 's/^APP_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' \
             .vercel/.env.production.local)

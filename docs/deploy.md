@@ -8,21 +8,21 @@ Cada merge na `main` é publicado sozinho pelo workflow `.github/workflows/deplo
 4. Gera o build e publica em produção.
 5. Confere `APP_URL/api/health` por até 1 minuto. Sem resposta saudável, o job fica vermelho.
 
-Uma migração que falha impede a publicação. Só há uma publicação por vez, e nenhuma cancela a outra.
+Uma migração que falha impede a publicação. Só há uma publicação por vez, e nenhuma cancela a outra. Só o topo da `main` é publicado: um commit que deixou de ser o topo termina verde, sem migrar e sem publicar, com um aviso no resumo do job.
 
 A publicação pelo Git fica desligada em `vercel.json`. Não use o botão "Import" da Vercel: ele publicaria sem migrar.
 
 ## O que fica onde
 
-| Onde                               | Nome                       | Tipo     | Valor                                                                                                         |
-| ---------------------------------- | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| GitHub, Environment `production`   | `VERCEL_TOKEN`             | Segredo  | Token da Vercel, só do time do projeto, com validade                                                          |
-| GitHub, Environment `production`   | `DATABASE_MIGRATION_URL`   | Segredo  | Endereço "Session pooler" do Supabase (porta 5432), usuário `postgres.<ref>`, com `?schema=app` no final      |
-| GitHub, Environment `production`   | `VERCEL_SCOPE`             | Variável | Identificador (slug) do time da Vercel                                                                        |
-| Vercel, projeto `mise`, Production | `APP_URL`                  | Variável | Endereço público do site, com `https` e sem barra no final. Não marque como Sensitive: o workflow precisa ler |
-| Vercel, projeto `mise`, Production | `DATABASE_URL`             | Variável | Endereço "Transaction pooler" do Supabase (porta 6543), usuário `app_runtime.<ref>`, com `?schema=app`        |
-| Vercel, projeto `mise`, Production | `SUPABASE_URL`             | Variável | `https://<ref>.supabase.co`                                                                                   |
-| Vercel, projeto `mise`, Production | `SUPABASE_PUBLISHABLE_KEY` | Variável | Chave publicável (`sb_publishable_...`). Nunca a chave secreta                                                |
+| Onde                               | Nome                       | Tipo               | Valor                                                                                                         |
+| ---------------------------------- | -------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| GitHub, Environment `production`   | `VERCEL_TOKEN`             | Segredo            | Token da Vercel, só do time do projeto, com validade                                                          |
+| GitHub, Environment `production`   | `DATABASE_MIGRATION_URL`   | Segredo            | Endereço "Session pooler" do Supabase (porta 5432), usuário `postgres.<ref>`, com `?schema=app` no final      |
+| GitHub, Environment `production`   | `VERCEL_SCOPE`             | Variável           | Identificador (slug) do time da Vercel                                                                        |
+| Vercel, projeto `mise`, Production | `APP_URL`                  | Variável           | Endereço público do site, com `https` e sem barra no final. Não marque como Sensitive: o workflow precisa ler |
+| Vercel, projeto `mise`, Production | `DATABASE_URL`             | Variável Sensitive | Endereço "Transaction pooler" do Supabase (porta 6543), usuário `app_runtime.<ref>`, com `?schema=app`        |
+| Vercel, projeto `mise`, Production | `SUPABASE_URL`             | Variável           | `https://<ref>.supabase.co`                                                                                   |
+| Vercel, projeto `mise`, Production | `SUPABASE_PUBLISHABLE_KEY` | Variável           | Chave publicável (`sb_publishable_...`). Nunca a chave secreta                                                |
 
 - `DATABASE_MIGRATION_URL` existe só no GitHub. Nunca vai para a Vercel.
 - A aplicação conecta só como `app_runtime`.
@@ -32,7 +32,7 @@ A publicação pelo Git fica desligada em `vercel.json`. Não use o botão "Impo
 
 Faça nesta ordem. "Dono" cria tudo que tem segredo; "CTO" faz os ajustes sem segredo.
 
-1. **CTO, GitHub:** em Settings, Environments, crie `production`. Em "Deployment branches and tags", escolha "Selected branches" e só a `main`. Crie a variável `VERCEL_SCOPE`.
+1. **CTO, GitHub:** em Settings, Environments, crie `production`. Em "Deployment branches and tags", escolha "Selected branches" e só a `main`. Crie a variável `VERCEL_SCOPE`. Confira também que a `main` exige pull request com aprovação e o CI verde e não aceita push direto. Sem isso, não grave nenhum segredo: quem envia código para a `main` consegue ler o segredo das migrações.
 2. **Dono, Vercel:** em Account Settings, Tokens, crie um token com escopo só no time e com validade. Grave como segredo `VERCEL_TOKEN` no Environment `production`.
 3. **Dono, Supabase:** confira, no SQL Editor, que o papel das migrações passa pelo RLS forçado: `SELECT rolbypassrls FROM pg_roles WHERE rolname = 'postgres';` deve responder `true`. Se responder `false`, pare e avise o CTO.
 4. **Dono, Supabase:** em Database, Settings, redefina a senha do banco. Grave `DATABASE_MIGRATION_URL` com a senha nova.

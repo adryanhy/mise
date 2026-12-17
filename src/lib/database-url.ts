@@ -5,17 +5,17 @@
  */
 export const SUPABASE_CA_FILE = "prisma/supabase-ca.crt";
 
-const TLS_PARAMS = [
-  "sslmode",
-  "sslaccept",
-  "sslcert",
-  "sslkey",
-  "sslrootcert",
-  "sslidentity",
-  "sslpassword",
-  "sslnegotiation",
-  "uselibpqcompat",
-];
+// Every TLS setting of the URL, such as `ssl=0`, `sslmode` or `sslrootcert`,
+// in any case. Left in the URL, they would replace the forced settings.
+const TLS_PARAM = /^(ssl|uselibpqcompat)/i;
+
+function withoutTlsParams(value: string): URL {
+  const url = new URL(value);
+  for (const name of [...url.searchParams.keys()]) {
+    if (TLS_PARAM.test(name)) url.searchParams.delete(name);
+  }
+  return url;
+}
 
 export function isSupabaseHost(value: string): boolean {
   return /\.supabase\.(com|co)$/.test(new URL(value).hostname);
@@ -28,9 +28,7 @@ export function appPoolConfig(value: string, supabaseCa: string) {
   const base = { connectionTimeoutMillis: 5_000 };
   if (!isSupabaseHost(value)) return { ...base, connectionString: value };
 
-  // In the URL, these would replace the `ssl` option below.
-  const url = new URL(value);
-  for (const name of TLS_PARAMS) url.searchParams.delete(name);
+  const url = withoutTlsParams(value);
   return { ...base, connectionString: url.href, ssl: { ca: supabaseCa } };
 }
 
@@ -38,8 +36,7 @@ export function appPoolConfig(value: string, supabaseCa: string) {
 export function migrationUrl(value: string, caPath: string): string {
   if (!value || !isSupabaseHost(value)) return value;
 
-  const url = new URL(value);
-  for (const name of TLS_PARAMS) url.searchParams.delete(name);
+  const url = withoutTlsParams(value);
   url.searchParams.set("sslmode", "require");
   url.searchParams.set("sslaccept", "strict");
   url.searchParams.set("sslcert", caPath);

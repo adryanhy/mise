@@ -47,18 +47,23 @@ describe("appPoolConfig", () => {
     });
   });
 
-  it.each(["", "&sslmode=disable", "&sslmode=no-verify&sslrootcert=x.crt"])(
-    "always checks the certificate of the Supabase (%s)",
-    (params) => {
-      const config = appPoolConfig(runtime + params, "ca");
+  it.each([
+    "",
+    "&sslmode=disable",
+    "&sslmode=no-verify&sslrootcert=x.crt",
+    "&ssl=0",
+    "&ssl=false",
+    "&SSL=0&SSLMODE=disable",
+    "&uselibpqcompat=true&sslmode=disable",
+  ])("always checks the certificate of the Supabase (%s)", (params) => {
+    const config = appPoolConfig(runtime + params, "ca");
 
-      expect(config).toEqual({
-        connectionString: runtime,
-        connectionTimeoutMillis: 5_000,
-        ssl: { ca: "ca" },
-      });
-    },
-  );
+    expect(config).toEqual({
+      connectionString: runtime,
+      connectionTimeoutMillis: 5_000,
+      ssl: { ca: "ca" },
+    });
+  });
 });
 
 describe("migrationUrl", () => {
@@ -66,19 +71,20 @@ describe("migrationUrl", () => {
     expect(migrationUrl(value, "/ca.crt")).toBe(value);
   });
 
-  it.each(["", "&sslmode=disable&sslaccept=accept_invalid_certs"])(
-    "always checks the certificate of the Supabase (%s)",
-    (params) => {
-      const url = new URL(migrationUrl(migration + params, "/a b/ca.crt"));
+  it.each([
+    "",
+    "&sslmode=disable&sslaccept=accept_invalid_certs",
+    "&ssl=0&SSLMODE=disable&sslidentity=x.p12",
+  ])("always checks the certificate of the Supabase (%s)", (params) => {
+    const url = new URL(migrationUrl(migration + params, "/a b/ca.crt"));
 
-      expect(url.username).toBe("postgres.ref");
-      expect(url.port).toBe("5432");
-      expect(Object.fromEntries(url.searchParams)).toEqual({
-        schema: "app",
-        sslmode: "require",
-        sslaccept: "strict",
-        sslcert: "/a b/ca.crt",
-      });
-    },
-  );
+    expect(url.username).toBe("postgres.ref");
+    expect(url.port).toBe("5432");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      schema: "app",
+      sslmode: "require",
+      sslaccept: "strict",
+      sslcert: "/a b/ca.crt",
+    });
+  });
 });
