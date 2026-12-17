@@ -1,0 +1,145 @@
+name: Deploy
+
+# Publishes only a commit of main that passed the CI, with the database migrated
+# before the new code. Pushes to the repository never publish by themselves:
+# vercel.json turns off the publication from Git.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Publishes main again, for example after a change of a variable.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publication at a time. A new one waits and never cancels a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch'
+        && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      # Only to find the CI result of the commit, on a manual run.
+      actions: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      VERCEL: npx --yes vercel@69.4.0
+      VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+      VERCEL_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+    steps:
+      - name: Check the settings of the workflow
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          for name in VERCEL_TOKEN VERCEL_SCOPE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing in the production environment"
+              exit 1
+            fi
+          done
+
+      - name: Check that the CI passed on the commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+            --branch main --event push --commit "$SHA" --status success \
+            --json conclusion --jq length)
+          if [ "$result" = "0" ]; then
+            echo "::error::The CI did not pass on $SHA, so it is not published"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - run: npm ci
+
+      # The first run creates the project.
+      - name: Link the Vercel project
+        env:
+          # The CLI reads it from here, so it never goes in a command line. Only
+          # the steps of the CLI get it, not the install or the build.
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: $VERCEL link --yes --project mise --scope "$VERCEL_SCOPE"
+
+      # Names only: the list never shows the values.
+      - name: Check the variables of the site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          list=$($VERCEL env ls --environment production --scope "$VERCEL_SCOPE")
+          missing=0
+          for name in APP_URL DATABASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
+            if ! grep -qw -- "$name" <<<"$list"; then
+              echo "::error::$name is missing in the Production variables of Vercel"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Migrate the database
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+        run: |
+          if [ -z "$DATABASE_MIGRATION_URL" ]; then
+            echo "::error::DATABASE_MIGRATION_URL is missing in the production environment"
+            exit 1
+          fi
+          npx prisma migrate deploy
+
+      - name: Download the settings of the project
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: $VERCEL pull --yes --environment production --scope "$VERCEL_SCOPE"
+
+      - name: Build
+        run: $VERCEL build --prod
+
+      - name: Publish
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: $VERCEL deploy --prebuilt --prod --scope "$VERCEL_SCOPE"
+
+      - name: Check the health of the site
+        run: |
+          app_url=$(sed -n 's/^APP_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' \
+            .vercel/.env.production.local)
+          if [ -z "$app_url" ]; then
+            echo "::error::APP_URL has no readable value. It must not be Sensitive."
+            exit 1
+          fi
+          for attempt in 1 2 3 4 5; do
+            body=$(curl -sS --max-time 10 "$app_url/api/health" || true)
+            if [ "$body" = '{"status":"ok"}' ]; then
+              echo "Healthy at attempt $attempt"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::The site did not answer as healthy in 1 minute"
+          exit 1

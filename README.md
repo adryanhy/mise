@@ -144,3 +144,7 @@ O build não precisa de banco nem de segredos.
 | `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa |
 
 Nunca envie o arquivo `.env` para o repositório.
+
+## Publicação
+
+Cada merge na `main` é publicado na Vercel depois do CI, com as migrações antes do código novo. Os passos, os segredos e como voltar versão estão em `docs/deploy.md`.
