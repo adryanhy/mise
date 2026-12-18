@@ -80,7 +80,7 @@ describe("security headers", () => {
     ["/", 307],
     ["/api/health", 200],
     ["/favicon.ico", 404],
-  ])("no site can put %s in a frame", async (path, status) => {
+  ])("%s has the security headers", async (path, status) => {
     const response = await fetch(origin + path, { redirect: "manual" });
 
     expect(response.status).toBe(status);
@@ -88,6 +88,14 @@ describe("security headers", () => {
       "frame-ancestors 'none'",
     );
     expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+    expect(response.headers.get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
+    expect(response.headers.get("x-powered-by")).toBeNull();
   });
 });
 

@@ -65,3 +65,10 @@ export async function withUserStore<T>(
     return fn(tx, member.storeId);
   }, options);
 }
+
+/** For the health check, which has no user. Reads no store data. */
+export async function databaseRole(): Promise<string | undefined> {
+  const [row] = await getDb().$queryRaw<{ role: string }[]>`
+    SELECT current_user AS role`;
+  return row?.role;
+}
