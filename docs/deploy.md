@@ -165,7 +165,7 @@ Se o Supabase ainda estiver fora do ar, espere ele voltar. Antes disso, não dá
 
 4. Rode de novo o `SELECT` do passo 2. Ele deve voltar 0 linhas.
 5. Apague a consulta do histórico e das consultas salvas do SQL Editor.
-6. Se houver suspeita de senha vazada, troque também a senha da conta: pela tela "Esqueci minha senha" ou, no painel, em Authentication, Users, com "Send password recovery".
+6. Se houver suspeita de senha vazada, troque também a senha da conta: pela tela "Esqueci minha senha" ou, no painel, em Authentication, Users, com "Send password recovery". As duas formas mandam um e-mail com o link de nova senha. Enquanto o envio real de e-mails não estiver configurado (veja "Recuperação de senha"), o e-mail pode não chegar: nesse caso, avise o CTO.
 
 **Como conferir:** no aparelho da pessoa, a próxima página do painel leva ao `/login`. Ela consegue entrar de novo com a senha.
 
