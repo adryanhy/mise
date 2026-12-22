@@ -125,3 +125,48 @@ O `supabase/config.toml` vale só para o ambiente local. No painel do projeto pu
 - A validade é um ajuste único do Supabase: ela vale também para os outros links de e-mail, como o convite.
 - O envio real de e-mails ainda não está configurado.
 - Nos logs, `password_reset_sessions_not_ended` significa que alguém usou o link de nova senha e o encerramento dos acessos da conta falhou duas vezes. Eles podem continuar abertos até uma nova troca. A senha pode ter mudado ou não: com `Password change not confirmed` por perto, a troca não foi confirmada.
+
+## Encerrar as sessões de uma conta
+
+Derruba todos os acessos abertos de uma conta, em todos os aparelhos ao mesmo tempo. A senha não muda.
+
+**Quando usar:**
+
+- A pessoa clicou em "Sair" com o Supabase fora do ar. O navegador perde o acesso, mas a sessão pode continuar aberta no Supabase.
+- Aparelho perdido ou roubado.
+- Suspeita de acesso indevido.
+- Antes de remover uma pessoa da loja.
+
+**Quem executa:** o dono do projeto no Supabase. Ninguém mais tem acesso ao painel.
+
+Se o Supabase ainda estiver fora do ar, espere ele voltar. Antes disso, não dá para fazer nada.
+
+**Passos:**
+
+1. No Supabase, em Authentication, Users, ache a conta pelo e-mail e copie o id. Cole o e-mail e o id só no SQL Editor, em nenhum outro lugar.
+2. No SQL Editor, confira o que será apagado:
+
+   ```sql
+   SELECT id, created_at, updated_at, user_agent
+   FROM auth.sessions
+   WHERE user_id = '<id do usuário>'::uuid;
+   ```
+
+   Cada linha é um aparelho ou navegador conectado. Nenhuma linha quer dizer que a conta não tem sessão aberta: não há o que apagar.
+
+3. Apague só as sessões dessa conta:
+
+   ```sql
+   DELETE FROM auth.sessions
+   WHERE user_id = '<id do usuário>'::uuid;
+   ```
+
+   Os tokens de renovação dessas sessões são apagados junto. **Nunca rode o `DELETE` sem o `WHERE`: isso desconecta todas as contas.**
+
+4. Rode de novo o `SELECT` do passo 2. Ele deve voltar 0 linhas.
+5. Apague a consulta do histórico e das consultas salvas do SQL Editor.
+6. Se houver suspeita de senha vazada, troque também a senha da conta: pela tela "Esqueci minha senha" ou, no painel, em Authentication, Users, com "Send password recovery".
+
+**Como conferir:** no aparelho da pessoa, a próxima página do painel leva ao `/login`. Ela consegue entrar de novo com a senha.
+
+**Limite:** o token já emitido continua com assinatura válida até vencer (no Supabase, o padrão é 1 hora). Mesmo assim, o app recusa esse token, porque cada página e cada action do painel perguntam ao servidor do Supabase se a sessão ainda existe (`getSessionUser`, em `src/server/auth.ts`). O proxy confere só a assinatura e não basta sozinho. Se alguma rota passar a confiar só na assinatura, este procedimento deixa de valer para ela.
