@@ -17,8 +17,19 @@ model Store {
   updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Version of the schedule, apart from `updatedAt`, which is the version of the other settings.
   scheduleUpdatedAt DateTime       @default(now()) @map("schedule_updated_at") @db.Timestamptz(3)
+  /// Chooses the terms in `src/lib/terms`. Text, so that a new segment needs no migration.
+  segment           String         @default("estetica")
+  addressLine       String?        @map("address_line")
+  addressDistrict   String?        @map("address_district")
+  addressReference  String?        @map("address_reference")
+  phone             String?
+  /// Minutes between two possible starts.
+  slotStepMin       Int            @default(30) @map("slot_step_min")
   members           StoreMember[]
   weekdays          StoreWeekday[]
+  professionals     Professional[]
+  procedures        Procedure[]
+  clients           Client[]
 
   @@map("store")
   @@schema("app")
@@ -44,5 +55,190 @@ model StoreWeekday {
 
   @@id([storeId, weekday])
   @@map("store_weekday")
+  @@schema("app")
+}
+
+// The tables below have the store in every foreign key, so that a row can never
+// point to a row of another store.
+model Professional {
+  id         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId    String                  @map("store_id") @db.Uuid
+  name       String
+  roleLabel  String                  @map("role_label")
+  active     Boolean                 @default(true)
+  store      Store                   @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  procedures ProcedureProfessional[]
+
+  @@unique([storeId, id])
+  @@map("professional")
+  @@schema("app")
+}
+
+model Procedure {
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId       String                  @map("store_id") @db.Uuid
+  name          String
+  durationMin   Int                     @map("duration_min")
+  priceCents    Int                     @map("price_cents")
+  active        Boolean                 @default(true)
+  store         Store                   @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  professionals ProcedureProfessional[]
+  packages      Package[]
+
+  @@unique([storeId, id])
+  @@map("procedure")
+  @@schema("app")
+}
+
+/// Who can do what. An appointment needs its pair here.
+model ProcedureProfessional {
+  storeId        String        @map("store_id") @db.Uuid
+  procedureId    String        @map("procedure_id") @db.Uuid
+  professionalId String        @map("professional_id") @db.Uuid
+  procedure      Procedure     @relation(fields: [storeId, procedureId], references: [storeId, id], onDelete: Restrict)
+  professional   Professional  @relation(fields: [storeId, professionalId], references: [storeId, id], onDelete: Restrict)
+  appointments   Appointment[]
+
+  @@id([storeId, procedureId, professionalId])
+  @@index([storeId, professionalId])
+  @@map("procedure_professional")
+  @@schema("app")
+}
+
+model Package {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId       String    @map("store_id") @db.Uuid
+  procedureId   String    @map("procedure_id") @db.Uuid
+  name          String
+  sessionsTotal Int       @map("sessions_total")
+  priceCents    Int       @map("price_cents")
+  procedure     Procedure @relation(fields: [storeId, procedureId], references: [storeId, id], onDelete: Restrict)
+
+  @@index([storeId, procedureId])
+  @@map("package")
+  @@schema("app")
+}
+
+model Client {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId       String         @map("store_id") @db.Uuid
+  name          String
+  phone         String
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  appointments  Appointment[]
+  conversations Conversation[]
+
+  @@unique([storeId, id])
+  @@map("client")
+  @@schema("app")
+}
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  cancelled
+  missed
+
+  @@map("appointment_status")
+  @@schema("app")
+}
+
+enum AppointmentSource {
+  agent
+  reception
+  seed
+
+  @@map("appointment_source")
+  @@schema("app")
+}
+
+// The migration also refuses two active appointments of the same professional at
+// the same time, and one that crosses midnight.
+model Appointment {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId        String                @map("store_id") @db.Uuid
+  clientId       String                @map("client_id") @db.Uuid
+  procedureId    String                @map("procedure_id") @db.Uuid
+  professionalId String                @map("professional_id") @db.Uuid
+  startsAt       DateTime              @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime              @map("ends_at") @db.Timestamptz(3)
+  status         AppointmentStatus     @default(pending)
+  source         AppointmentSource
+  /// Session of a package, as `4/10`.
+  packageLabel   String?               @map("package_label")
+  reminderSentAt DateTime?             @map("reminder_sent_at") @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  client         Client                @relation(fields: [storeId, clientId], references: [storeId, id], onDelete: Restrict)
+  offer          ProcedureProfessional @relation(fields: [storeId, procedureId, professionalId], references: [storeId, procedureId, professionalId], onDelete: Restrict)
+
+  @@index([storeId, startsAt])
+  @@index([storeId, clientId])
+  @@index([storeId, procedureId, professionalId])
+  @@map("appointment")
+  @@schema("app")
+}
+
+enum ConversationState {
+  agent
+  needs_reception
+  with_reception
+
+  @@map("conversation_state")
+  @@schema("app")
+}
+
+enum HandoffReason {
+  health
+  reschedule
+  cancel
+  unknown
+  human
+
+  @@map("handoff_reason")
+  @@schema("app")
+}
+
+model Conversation {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId        String            @map("store_id") @db.Uuid
+  clientId       String            @map("client_id") @db.Uuid
+  state          ConversationState @default(agent)
+  handoffReason  HandoffReason?    @map("handoff_reason")
+  lastMessageAt  DateTime          @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  /// Set while the agent writes an answer.
+  agentBusySince DateTime?         @map("agent_busy_since") @db.Timestamptz(3)
+  client         Client            @relation(fields: [storeId, clientId], references: [storeId, id], onDelete: Restrict)
+  messages       Message[]
+
+  @@unique([storeId, id])
+  @@index([storeId, lastMessageAt])
+  @@index([storeId, clientId])
+  @@map("conversation")
+  @@schema("app")
+}
+
+enum MessageAuthor {
+  client
+  agent
+  reception
+  system
+
+  @@map("message_author")
+  @@schema("app")
+}
+
+model Message {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId        String        @map("store_id") @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  author         MessageAuthor
+  authorName     String?       @map("author_name")
+  body           String
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  conversation   Conversation  @relation(fields: [storeId, conversationId], references: [storeId, id], onDelete: Restrict)
+
+  @@index([storeId, conversationId, createdAt])
+  @@map("message")
   @@schema("app")
 }
