@@ -24,6 +24,8 @@ A publicação pelo Git fica desligada em `vercel.json`. Não use o botão "Impo
 | Vercel, projeto `mise`, Production | `SUPABASE_URL`             | Variável           | `https://<ref>.supabase.co`                                                                                                                                                                                    |
 | Vercel, projeto `mise`, Production | `SUPABASE_PUBLISHABLE_KEY` | Variável           | Chave publicável (`sb_publishable_...`). Nunca a chave secreta                                                                                                                                                 |
 | Vercel, projeto `mise`, Production | `DEMO_MODE`                | Variável           | Opcional. `true` libera o "Recomeçar demo", que apaga os dados da loja. Só vale para a loja marcada em "Ligar a demonstração". Com outro valor além de `true` e `false`, o site publica, mas responde com erro |
+| Vercel, projeto `mise`, Production | `ANTHROPIC_API_KEY`        | Variável Sensitive | Opcional. Chave da API da Anthropic. Sem ela, o site funciona e toda conversa vai para a recepção                                                                                                              |
+| Vercel, projeto `mise`, Production | `AI_MODEL`                 | Variável           | Opcional. Modelo do atendente. Sem ela, `claude-haiku-5-5`                                                                                                                                                     |
 
 - `DATABASE_MIGRATION_URL` existe só no GitHub. Nunca vai para a Vercel.
 - A aplicação conecta só como `app_runtime`.
@@ -69,7 +71,14 @@ Só dados de exemplo. Nenhuma conta de vendedora real é criada antes da MISE-01
 
 Na hora da demonstração, e só numa loja sem dado real de clientes: o "Recomeçar demo" apaga tudo dela.
 
-1. **Dono, Supabase:** no SQL Editor, marque a loja de exemplo pelo usuário dela. O resultado precisa ter exatamente uma linha, com o nome da loja de exemplo:
+1. **Dono, Supabase:** no SQL Editor, primeiro só confira a loja do usuário. O resultado precisa ter exatamente uma linha, com o nome da loja de exemplo. Se não tiver, pare:
+
+   ```sql
+   SELECT id, name FROM app.store
+   WHERE id = (SELECT store_id FROM app.store_member WHERE user_id = '<id do usuário>'::uuid);
+   ```
+
+   Depois, com o mesmo usuário, marque a loja. O resultado precisa ser a mesma linha:
 
    ```sql
    UPDATE app.store SET is_demo = true

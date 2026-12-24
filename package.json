@@ -21,7 +21,8 @@
     "db:seed": "prisma db seed",
     "auth:start": "supabase start",
     "auth:stop": "supabase stop",
-    "user:create": "node scripts/create-store-user.ts"
+    "user:create": "node scripts/create-store-user.ts",
+    "agent:eval": "vitest run --config scripts/agent-eval.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

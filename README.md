@@ -143,16 +143,24 @@ O build não precisa de banco nem de segredos.
 
 ## Variáveis de ambiente
 
-| Nome                       | Uso                                                              |
-| -------------------------- | ---------------------------------------------------------------- |
-| `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`                  |
-| `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                     |
-| `APP_URL`                  | Endereço público do site. O login só aceita envios dele          |
-| `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local       |
-| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa    |
-| `DEMO_MODE`                | Opcional. Com `true`, libera o "Recomeçar demo", que apaga dados |
+| Nome                       | Uso                                                                         |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`                             |
+| `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                                |
+| `APP_URL`                  | Endereço público do site. O login só aceita envios dele                     |
+| `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local                  |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa               |
+| `DEMO_MODE`                | Opcional. Com `true`, libera o "Recomeçar demo", que apaga dados            |
+| `ANTHROPIC_API_KEY`        | Opcional. Chave da IA do atendente. Sem ela, a conversa vai para a recepção |
+| `AI_MODEL`                 | Opcional. Modelo do atendente. O padrão é `claude-haiku-5-5`                |
 
 Nunca envie o arquivo `.env` para o repositório.
+
+## Atendente com IA
+
+- O código fica em `src/server/agent/`. A IA só age pelas ferramentas de `tools.ts`, sempre para a cliente da conversa, e só agenda um horário que o atendente já escreveu e a cliente aceitou.
+- Vão para a Anthropic: as últimas 20 mensagens da conversa e os dados da clínica. Nome e telefone da cliente, do cadastro, não vão. Nada da conversa entra no log.
+- Avaliação manual, com a chave real e custo de centavos, no banco local: `npm run agent:eval`. Ela não roda no CI. Passe `ANTHROPIC_API_KEY` só pelo ambiente.
 
 ## Publicação
 
