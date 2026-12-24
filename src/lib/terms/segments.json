@@ -6,6 +6,8 @@
     "estetica": {
       "negocio": "estúdio",
       "negocio_do": "do estúdio",
+      "negocio_do_seu": "do seu estúdio",
+      "negocio_artigo": "o estúdio",
       "aba_negocio": "Clínica",
       "cliente": "cliente",
       "clientes": "clientes",
@@ -37,6 +39,8 @@
     "odonto": {
       "negocio": "clínica",
       "negocio_do": "da clínica",
+      "negocio_do_seu": "da sua clínica",
+      "negocio_artigo": "a clínica",
       "aba_negocio": "Clínica",
       "cliente": "paciente",
       "clientes": "pacientes",
@@ -68,6 +72,8 @@
     "vet": {
       "negocio": "clínica",
       "negocio_do": "da clínica",
+      "negocio_do_seu": "da sua clínica",
+      "negocio_artigo": "a clínica",
       "aba_negocio": "Clínica",
       "cliente": "tutor",
       "clientes": "tutores",

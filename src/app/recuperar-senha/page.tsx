@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { AuthScreen } from "../auth-screen";
 import { RecoveryForm } from "./recovery-form";
 
 export const metadata: Metadata = { title: "Recuperar a senha | Mise" };
@@ -9,9 +10,11 @@ export default async function RecoveryPage() {
   await connection();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-8">
-      <h1 className="text-2xl font-semibold">Recuperar a senha</h1>
+    <AuthScreen
+      title="Recuperar a senha"
+      text="Enviamos um link para o e-mail da sua conta."
+    >
       <RecoveryForm />
-    </main>
+    </AuthScreen>
   );
 }

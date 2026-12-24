@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestLogin } from "./request-login";
 
-const WRONG = "E-mail ou senha incorretos";
+const WRONG = "E-mail ou senha não conferem. Tente de novo.";
 const UNAVAILABLE =
   "Não foi possível entrar agora. Tente de novo em alguns minutos.";
 const login = { email: "a@example.com", password: "example", next: "/" };
@@ -49,13 +49,19 @@ describe("requestLogin", () => {
     const response = new Response("<html>limit</html>", { status });
     answer(() => response);
 
-    expect(await requestLogin(login)).toEqual({ error });
+    expect(await requestLogin(login)).toEqual({
+      error,
+      isRefused: error === WRONG,
+    });
     expect(response.bodyUsed).toBe(false);
   });
 
   it("explains a network failure", async () => {
     answer(() => Promise.reject(new TypeError("offline")));
 
-    expect(await requestLogin(login)).toEqual({ error: UNAVAILABLE });
+    expect(await requestLogin(login)).toEqual({
+      error: UNAVAILABLE,
+      isRefused: false,
+    });
   });
 });

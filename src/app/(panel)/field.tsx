@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { inputClass, labelClass } from "@/components/styles";
 
 /** Connects an input to the hint and to the error that `Field` shows. */
 export const inputProps = (
@@ -10,8 +11,7 @@ export const inputProps = (
   "aria-describedby":
     [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") ||
     undefined,
-  className:
-    "mt-1 block w-full rounded-lg border border-neutral-500 bg-white px-3 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 aria-invalid:border-red-700",
+  className: inputClass,
 });
 
 export function Field({
@@ -29,17 +29,20 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       {children}
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-neutral-700">
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-700">
+        <p
+          id={`${id}-error`}
+          className="mt-1 text-sm font-semibold text-miss-ink"
+        >
           {error}
         </p>
       )}

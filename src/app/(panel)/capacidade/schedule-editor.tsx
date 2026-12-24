@@ -19,6 +19,7 @@ import {
   type ScheduleForm,
   type WeekdayForm,
 } from "@/lib/validation/schedule-form";
+import { buttonClass } from "@/components/styles";
 import { Field, inputProps } from "../field";
 import { saveSchedule } from "./actions";
 
@@ -80,8 +81,8 @@ export function ScheduleEditor({ current }: { current: ScheduleForm }) {
         value={current.scheduleUpdatedAt}
       />
       <fieldset>
-        <legend className="text-lg font-semibold">Semana</legend>
-        <p className="mt-1 text-sm text-neutral-700">
+        <legend className="text-lg font-bold">Semana</legend>
+        <p className="mt-1 text-sm text-muted">
           Sem início e fim, o dia fica fechado.
         </p>
         <div className="mt-3 space-y-4">
@@ -98,12 +99,12 @@ export function ScheduleEditor({ current }: { current: ScheduleForm }) {
             return (
               <fieldset
                 key={weekday}
-                className="rounded-lg border border-neutral-300 p-3"
+                className="rounded-item border border-line p-3"
               >
-                <legend className="px-1 font-medium">
+                <legend className="px-1 font-bold">
                   {WEEKDAY_NAMES[weekday]}
                 </legend>
-                <p className="text-sm text-neutral-700">
+                <p className="text-sm text-muted">
                   {isOpen(day) ? "Aberto" : "Fechado"}
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-3">
@@ -128,7 +129,7 @@ export function ScheduleEditor({ current }: { current: ScheduleForm }) {
         </div>
       </fieldset>
 
-      <div role="alert" className="text-sm font-medium text-red-700">
+      <div role="alert" className="text-sm font-semibold text-miss-ink">
         {isPending ? null : hasErrors ? (
           <p>{errors.form ?? "Nada foi salvo. Corrija os campos indicados."}</p>
         ) : state?.status === "conflict" ? (
@@ -141,7 +142,7 @@ export function ScheduleEditor({ current }: { current: ScheduleForm }) {
           </p>
         ) : null}
       </div>
-      <p role="status" className="text-sm font-medium text-green-800">
+      <p role="status" className="text-sm font-semibold text-ok-ink">
         {!isPending && !hasErrors && state?.status === "saved"
           ? "Horários salvos."
           : null}
@@ -149,7 +150,7 @@ export function ScheduleEditor({ current }: { current: ScheduleForm }) {
       <button
         type="submit"
         disabled={isPending}
-        className="block w-full rounded-lg bg-neutral-900 px-4 py-3 text-center text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-60"
+        className={`${buttonClass.primary} w-full`}
       >
         {isPending ? "Salvando..." : "Salvar horários"}
       </button>

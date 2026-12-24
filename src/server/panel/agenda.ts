@@ -243,7 +243,7 @@ export async function undoBooking(
       select: { clientId: true },
     });
     if (!found) return { ok: false, error: "NOT_FOUND" };
-    const createdAt = { gt: new Date(now.getTime() - UNDO_MS) };
+    const createdAt = { gt: new Date(now.getTime() - UNDO_MS), lte: now };
     const { count } = await tx.appointment.deleteMany({
       where: {
         ...where,

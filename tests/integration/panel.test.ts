@@ -428,6 +428,8 @@ describe("undoBooking", () => {
   const change = (id: string, data: object) =>
     admin.appointment.update({ where: { id }, data });
   const OLD = { createdAt: new Date(Date.now() - 11 * SECOND) };
+  // Without an upper limit, it could be undone until that time.
+  const FUTURE = { createdAt: new Date(Date.now() + 3600 * SECOND) };
 
   it.each([
     ["a demo store", demo],
@@ -443,6 +445,7 @@ describe("undoBooking", () => {
   it.each([
     ["of the agent", { source: "agent" }],
     ["made more than 10 seconds ago", OLD],
+    ["with a time in the future", FUTURE],
     ["already confirmed", { status: "confirmed" }],
     ["already cancelled", { status: "cancelled" }],
     ["with a reminder", { reminderSentAt: new Date() }],
@@ -459,8 +462,10 @@ describe("undoBooking", () => {
     const id = await reserved();
     await change(id, { source: "agent" });
     expect(await undoBooking(demo.userId, id)).toEqual(NOT_ALLOWED);
-    await change(id, { source: "reception", ...OLD });
-    expect(await undoBooking(demo.userId, id)).toEqual(NOT_ALLOWED);
+    for (const time of [OLD, FUTURE]) {
+      await change(id, { source: "reception", ...time });
+      expect(await undoBooking(demo.userId, id)).toEqual(NOT_ALLOWED);
+    }
     expect(await exists(id)).toBe(true);
   });
 
@@ -512,10 +517,13 @@ describe("undoBooking", () => {
       await expect(eraseClient(real, clientId)).rejects.toThrow();
     });
 
-    it("keeps a client saved more than 10 seconds ago", async () => {
+    it.each([
+      ["more than 10 seconds ago", OLD],
+      ["with a time in the future", FUTURE],
+    ])("keeps a client saved %s", async (_, data) => {
       const id = await book(real);
       const client = await clientOf("Cliente Exemplo", real);
-      await admin.client.update({ where: { id: client.id }, data: OLD });
+      await admin.client.update({ where: { id: client.id }, data });
       expect(await undoBooking(real.userId, id)).toEqual(OK);
       expect(await eraseClient(real, client.id)).toEqual({ count: 0 });
       expect(await saved(real)).toBe(1);

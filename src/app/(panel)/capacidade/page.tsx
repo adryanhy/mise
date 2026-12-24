@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { titleClass } from "@/components/styles";
 import { isOpen, toScheduleForm } from "@/lib/validation/schedule-form";
 import { getCurrentStore, requireUser } from "@/server/auth";
 import { getScheduleSettings } from "@/server/schedule/settings";
@@ -14,9 +15,9 @@ export default async function SchedulePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Horários</h1>
+      <h1 className={titleClass}>Horários</h1>
       {!current.weekdays.some(isOpen) && (
-        <p className="mt-4 rounded-lg border border-amber-700 bg-amber-50 p-4 text-base">
+        <p className="mt-4 rounded-item bg-pend-bg p-4 text-pend-ink">
           Nenhum dia tem horário de atendimento. Preencha pelo menos um dia da
           semana abaixo.
         </p>
