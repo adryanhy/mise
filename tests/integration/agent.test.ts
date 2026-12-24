@@ -418,6 +418,8 @@ describe("agendar", () => {
     ["a no after a doubt", OFFER, "espera, não"],
     ["a no after a yes", OFFER, "Sim, mas não"],
     ["a no after an emoji", OFFER, "❌ não"],
+    ["none", OFFER, "Nenhum, obrigada"],
+    ["a change of mind", OFFER, "Mudei de ideia"],
     ["a no on another line", OFFER, "sim\nnão"],
   ])("refuses with %s", async (_, offer, answer) => {
     if (offer) await say("agent", offer);

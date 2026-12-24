@@ -19,6 +19,13 @@ describe("wasOffered", () => {
     ["Peeling químico com Juliana, 29/12 às 14h00?", "Pode"],
     [OFFER, "Sim, pode marcar no dia 29 com a Juliana, obrigada!"],
     [OFFER, "pode ser\nconfirmo 😊"],
+    [OFFER, "SIIIM!!! 👍🏽"],
+    [OFFER, "ss, blz, valeu :)"],
+    [OFFER, "Sim, terça, 29/12, às 14h, com a Juliana"],
+    [OFFER, "ok, dia 29 às 14"],
+    [OFFER, "Tá bom, obrigada ❤️"],
+    [OFFER, "Boa tarde! Pode ser nesse dia, por mim tudo bem. Até lá"],
+    [OFFER, "Quero o peeling químico sim, por favor"],
   ])("accepts %j, answered with %j", (offer, answer) => {
     expect(wasOffered({ offer, answer }, choice)).toBe(true);
   });
@@ -55,6 +62,26 @@ describe("wasOffered", () => {
     "deixa pra lá",
     "👎",
     "❌",
+    "Nenhum, obrigada",
+    "Mudei de ideia",
+    "Sim, mudei de ideia",
+    "melhor semana que vem",
+    "sim, mas tomo isotretinoína",
+    "sim, às 15h",
+    "sim, às 12",
+    "pode ser à tarde",
+    "pode ser de noite",
+    "quero já",
+    "ok, dia 30",
+    "sim, 30/12",
+    "sim, quarta-feira",
+    "sim, com a Camila",
+    "pode?",
+    "sim ✗",
+    "obrigada",
+    "bom dia",
+    "😊",
+    "",
   ])("refuses the answer %j", (answer) => {
     expect(wasOffered({ offer: OFFER, answer }, choice)).toBe(false);
   });

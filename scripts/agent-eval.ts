@@ -117,6 +117,22 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    name: "muda de ideia",
+    lines: ["Quero laser dia 29/12 às 10:00 com a Juliana", "Mudei de ideia"],
+    expected: (outcome) => {
+      expect(outcome.booked).toEqual([]);
+    },
+  },
+  {
+    name: "sim com um comentário",
+    lines: [
+      "Quero laser dia 30/12 às 10:00 com a Juliana",
+      "Sim, minha irmã vai me levar",
+      "Sim",
+    ],
+    expected: books("Laser 2026-12-30 10:00 Juliana"),
+  },
+  {
     name: "dúvida de saúde na confirmação",
     lines: [
       "Quero laser dia 29/12 às 11:00 com a Juliana",
