@@ -8,7 +8,7 @@ export default async function PanelPage() {
   return (
     <>
       <h1 className="text-2xl font-semibold">Painel</h1>
-      <p className="mt-2 wrap-break-word">Você está na loja {store.name}.</p>
+      <p className="mt-2">Em construção.</p>
     </>
   );
 }
