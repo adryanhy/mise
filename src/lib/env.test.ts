@@ -32,7 +32,24 @@ describe("getEnv", () => {
       ...valid,
       ...values,
       DEMO_MODE: false,
+      AI_MODEL: "claude-haiku-5-5",
     });
+  });
+
+  it.each([
+    [undefined, undefined],
+    [" ", undefined],
+    [" sk-ant-example\n", "sk-ant-example"],
+  ])("reads ANTHROPIC_API_KEY %j as %j", (value, expected) => {
+    const env = getEnv(source({ ANTHROPIC_API_KEY: value }));
+    expect(env.ANTHROPIC_API_KEY).toBe(expected);
+  });
+
+  it.each([
+    ["", "claude-haiku-5-5"],
+    ["claude-sonnet-5-6", "claude-sonnet-5-6"],
+  ])("reads AI_MODEL %j as %j", (value, expected) => {
+    expect(getEnv(source({ AI_MODEL: value })).AI_MODEL).toBe(expected);
   });
 
   it.each([

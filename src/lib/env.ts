@@ -9,6 +9,13 @@ const siteUrl = z.url({ protocol: /^https?$/, abort: true }).refine((value) => {
   return protocol === "https:" || LOCAL_HOSTS.includes(hostname);
 });
 
+/** An empty value, as in a copied `.env.example`, counts as missing. */
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined);
+
 const envSchema = z.object({
   // Compared with the Origin header, which has no path and no final slash.
   APP_URL: siteUrl.refine((value) => new URL(value).origin === value),
@@ -21,6 +28,10 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  // Optional, so that the panel works without the agent. A missing key makes
+  // every conversation go to the reception.
+  ANTHROPIC_API_KEY: optionalText,
+  AI_MODEL: optionalText.transform((value) => value ?? "claude-haiku-5-5"),
 });
 
 export type Env = z.infer<typeof envSchema>;
