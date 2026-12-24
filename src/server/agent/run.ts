@@ -5,6 +5,8 @@ import type {
   HandoffReason,
   MessageAuthor,
 } from "@/generated/prisma/client";
+import { businessNow, fromDbDate, toDbDate } from "@/lib/business-date";
+import { getEnv } from "@/lib/env";
 import { getTerms } from "@/lib/terms";
 import { clientMessageSchema } from "@/lib/validation/client-message";
 import { hasInvalidCharacters, maxLength } from "@/lib/validation/text";
@@ -13,26 +15,44 @@ import {
   listProcedures,
   listProfessionals,
 } from "@/server/clinic/catalog";
+import { forgetOldTalk } from "@/server/demo/cleanup";
 import { lockStore } from "@/server/store/lock";
-import { withUserStore } from "@/server/with-store";
+import { withUserStore, type Tx } from "@/server/with-store";
 import {
   AgentError,
   askModel,
   type ChatMessage,
   type ToolResult,
+  type ToolUse,
 } from "./client";
-import { claimsAnswer, type LastExchange } from "./confirmation";
+import {
+  asksToBook,
+  bookingQuestion,
+  claimsAnswer,
+  claimsChange,
+  isAtTime,
+  type LastExchange,
+} from "./confirmation";
 import { addMessage } from "./messages";
 import { checkNames, type Catalog } from "./names";
 import { buildSystemPrompt } from "./prompt";
-import { findReminder, type Reminder } from "./reminder";
 import {
+  findReminder,
+  listBooked,
+  type Booked,
+  type Reminder,
+} from "./reminder";
+import {
+  acceptedBooking,
   clearAnswer,
   runTool,
   toolDefinitions,
   toolName,
+  type Offered,
   type ToolContext,
+  type ToolOutcome,
 } from "./tools";
+import { isBusy, readTurn, saveAnswer, serverReply, type TurnId } from "./turn";
 
 export type AgentAction = { tool: string; ok: boolean };
 
@@ -60,16 +80,13 @@ export type RunAgentResult =
 const MAX_ROUNDS = 5;
 /** For the whole answer, not for each round. */
 const TIMEOUT_MS = 20_000;
-/** After it, the answer that set the mark was lost, for example in a deploy. */
-const BUSY_MS = 30_000;
 const HISTORY = 20;
 const MINUTE = 60_000;
 const LIMITS = [
   { max: 10, windowMs: MINUTE },
   { max: 100, windowMs: 24 * 60 * MINUTE },
 ];
-/** The tools that change the schedule. */
-const CHANGES = new Set(["agendar", "responder_confirmacao"]);
+const NOT_YET = "Ainda não agendei.";
 const [fitsMessage] = maxLength(2000);
 
 type HistoryItem = { author: MessageAuthor; body: string };
@@ -79,7 +96,32 @@ type Started = {
   state: ConversationState;
   history: HistoryItem[];
   reminder: Reminder | null;
+  booked: Booked[];
+  /** False when the store used all the answers of the day. */
+  hasCredit: boolean;
 };
+
+/**
+ * Counts this answer, before the call that costs. False when the limit of the day
+ * is over. The transaction already has the lock of the store.
+ */
+async function useCredit(tx: Tx, storeId: string, now: Date): Promise<boolean> {
+  const { date } = businessNow(now);
+  const { agentDay, agentAnswers, updatedAt } =
+    await tx.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: { agentDay: true, agentAnswers: true, updatedAt: true },
+    });
+  const isToday = agentDay !== null && fromDbDate(agentDay) === date;
+  const used = isToday ? agentAnswers : 0;
+  if (used >= getEnv().AGENT_DAILY_LIMIT) return false;
+  await tx.store.update({
+    where: { id: storeId },
+    // The settings keep their version, so a tab open on them still saves.
+    data: { agentDay: toDbDate(date), agentAnswers: used + 1, updatedAt },
+  });
+  return true;
+}
 
 /** Saves the message of the client and, if the agent answers, marks it busy. */
 async function start(
@@ -91,16 +133,15 @@ async function start(
   return withUserStore(userId, async (tx, storeId) => {
     // Before reading, so that two messages at once do not both pass.
     await lockStore(tx, storeId);
+    await forgetOldTalk(tx, storeId, now);
     const conversation = await tx.conversation.findFirst({
       where: { id: conversationId, storeId },
       select: { clientId: true, state: true, agentBusySince: true },
     });
     if (!conversation) return "NOT_FOUND";
-    const { clientId, state, agentBusySince } = conversation;
-
+    const { clientId, state } = conversation;
+    if (isBusy(conversation, now)) return "BUSY";
     const answers = state === "agent";
-    const busyFor = now.getTime() - (agentBusySince?.getTime() ?? -Infinity);
-    if (answers && busyFor < BUSY_MS) return "BUSY";
 
     for (const { max, windowMs } of LIMITS) {
       const sent = await tx.message.count({
@@ -135,8 +176,15 @@ async function start(
       orderBy: { createdAt: "desc" },
       take: HISTORY,
     });
-    const reminder = await findReminder(tx, storeId, clientId, now);
-    return { store, clientId, state, history: newest.reverse(), reminder };
+    return {
+      store,
+      clientId,
+      state,
+      history: newest.reverse(),
+      reminder: await findReminder(tx, storeId, clientId, now),
+      booked: await listBooked(tx, storeId, clientId, now),
+      hasCredit: answers && (await useCredit(tx, storeId, now)),
+    };
   });
 }
 
@@ -146,55 +194,26 @@ async function start(
  */
 async function finish(
   userId: string,
-  conversationId: string,
+  turn: TurnId,
   answer: { reply: string; handoff?: HandoffReason },
-  startedAt: Date,
   at: Date,
 ): Promise<{ saved: boolean; state: ConversationState } | null> {
   return withUserStore(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
-    const conversation = await tx.conversation.findFirst({
-      where: { id: conversationId, storeId },
-      select: { state: true, agentBusySince: true },
-    });
-    if (!conversation) return null;
-    const { state, agentBusySince } = conversation;
-    if (agentBusySince?.getTime() !== startedAt.getTime()) {
-      return { saved: false, state };
+    const current = await readTurn(tx, storeId, turn);
+    if (!current) return null;
+    const { state, isOwn, isOpen } = current;
+    if (isOpen) {
+      await saveAnswer(tx, storeId, turn, answer, at);
+      return { saved: true, state: answer.handoff ? "needs_reception" : state };
     }
-    if (state !== "agent") {
+    if (isOwn) {
       await tx.conversation.update({
-        where: { id: conversationId },
+        where: { id: turn.conversationId },
         data: { agentBusySince: null },
       });
-      return { saved: false, state };
     }
-
-    const { reply, handoff } = answer;
-    const lastMessageAt = await addMessage(
-      tx,
-      { storeId, conversationId, author: "agent", body: reply },
-      at,
-    );
-    await tx.conversation.update({
-      where: { id: conversationId },
-      data: {
-        lastMessageAt,
-        agentBusySince: null,
-        ...(handoff && { state: "needs_reception", handoffReason: handoff }),
-      },
-    });
-    return { saved: true, state: handoff ? "needs_reception" : "agent" };
-  });
-}
-
-async function isWithAgent(userId: string, conversationId: string) {
-  return withUserStore(userId, async (tx, storeId) => {
-    const conversation = await tx.conversation.findFirst({
-      where: { id: conversationId, storeId },
-      select: { state: true },
-    });
-    return conversation?.state === "agent";
+    return { saved: false, state };
   });
 }
 
@@ -233,10 +252,25 @@ const namesOf = (
 
 type Turn = {
   actions: AgentAction[];
-  /** What changed in the schedule. */
-  change?: string;
   handoff?: HandoffReason;
+  /** The answer that a tool saved together with a change. Nothing comes after. */
+  saved?: string;
 };
+
+/** Runs a tool and notes in `turn` what it did. */
+async function act(
+  turn: Turn,
+  context: ToolContext,
+  name: string,
+  input: unknown,
+): Promise<ToolOutcome> {
+  const { handoff } = turn;
+  const outcome = await runTool({ ...context, handoff }, name, input);
+  turn.actions.push({ tool: toolName(name), ok: outcome.ok });
+  turn.handoff ??= outcome.handoff;
+  turn.saved = outcome.reply;
+  return outcome;
+}
 
 /**
  * The model can write "confirmado" without using the tool, or forget the answer
@@ -249,26 +283,61 @@ async function settleReminder(
   text: string,
 ): Promise<string> {
   const { reminder } = context;
-  if (!reminder || turn.change) return text;
+  if (!reminder) return text;
   const status = clearAnswer(context);
   if (status) {
-    const tool = "responder_confirmacao";
-    const outcome = await runTool(context, tool, { status });
-    turn.actions.push({ tool, ok: outcome.ok });
+    const { ok } = await act(turn, context, "responder_confirmacao", {
+      status,
+    });
     // The reception changed something in the meantime.
-    if (!outcome.ok) throw new AgentError("interrupted");
-    turn.change = outcome.change;
-    turn.handoff ??= outcome.handoff;
-    return `${turn.change}.`;
+    if (!ok) throw new AgentError("interrupted");
+    return "";
   }
   return claimsAnswer(text) ? `Posso confirmar ${reminder.summary}?` : text;
 }
 
-/** Fills `turn` as it goes, so that a failure does not lose what was done. */
+/**
+ * The same for "agendado". The server books what the client clearly accepted. A
+ * claim that the schedule does not show never goes out: the client gets the
+ * question again, what is really booked, or the reception.
+ */
+async function settleBooking(
+  turn: Turn,
+  context: ToolContext,
+  catalog: Offered,
+  booked: Booked[],
+  text: string,
+): Promise<string> {
+  let tried = turn.actions.some(({ tool }) => tool === "agendar");
+  const accepted = tried ? null : acceptedBooking(context, catalog);
+  if (accepted) {
+    await act(turn, context, "agendar", accepted);
+    if (turn.saved !== undefined) return "";
+    tried = true;
+  }
+
+  const claim = claimsChange(text);
+  if (!claim) return text;
+  if (claim === "booked") {
+    if (booked.some((item) => isAtTime(text, item))) return text;
+    const { offer } = context.exchange;
+    const question =
+      !tried && offer !== null && asksToBook(offer) && bookingQuestion(offer);
+    // Only once: after that, a person helps more than the same question.
+    if (question && !offer.startsWith(NOT_YET)) return `${NOT_YET} ${question}`;
+    if (booked.length > 0) {
+      const all = booked.map(({ summary }) => summary).join("; ");
+      return `O que está na agenda para você: ${all}.`;
+    }
+  }
+  throw new AgentError("false_claim");
+}
+
+/** Returns the answer, or sets `turn.handoff` or `turn.saved` instead of it. */
 async function converse(
   turn: Turn,
   context: ToolContext,
-  { store, history }: Started,
+  { store, history, booked }: Started,
 ): Promise<string> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   const [procedures, professionals, packages] = await Promise.all([
@@ -308,7 +377,10 @@ async function converse(
       ];
       const answer = checkNames(text, namesOf(catalog, context), known);
       if (answer === null) throw new AgentError("unknown_name");
-      return settleReminder(turn, context, answer);
+      const settled = await settleReminder(turn, context, answer);
+      return turn.saved === undefined
+        ? settleBooking(turn, context, catalog, booked, settled)
+        : settled;
     }
     // The client would get no answer about what these tools did.
     const isLast = round === MAX_ROUNDS;
@@ -317,27 +389,21 @@ async function converse(
     }
 
     const results: ToolResult[] = [];
-    for (const { id, name, input } of toolUses) {
+    const isHandoff = ({ name }: ToolUse) => name === "passar_recepcao";
+    // The reason of the handoff goes together with a change.
+    const [handoffs, others] = [
+      toolUses.filter(isHandoff),
+      toolUses.filter((item) => !isHandoff(item)),
+    ];
+    for (const { id, name, input } of [...handoffs, ...others]) {
       signal.throwIfAborted();
-      const isBooking = name === "agendar";
-      if (
-        isBooking &&
-        !(await isWithAgent(context.userId, context.conversationId))
-      ) {
-        throw new AgentError("interrupted");
-      }
-      const outcome =
-        turn.change && CHANGES.has(name)
-          ? { ok: false, content: '{"erro":"Só uma mudança por mensagem."}' }
-          : await runTool(context, name, input);
-      turn.actions.push({ tool: toolName(name), ok: outcome.ok });
-      if ("change" in outcome) turn.change = outcome.change;
-      if ("handoff" in outcome) turn.handoff ??= outcome.handoff;
+      const { ok, content } = await act(turn, context, name, input);
+      if (turn.saved !== undefined) return "";
       results.push({
         type: "tool_result",
         tool_use_id: id,
-        content: outcome.content,
-        is_error: !outcome.ok,
+        content,
+        is_error: !ok,
       });
     }
     // The server writes the rest, so no opinion about health gets through.
@@ -372,7 +438,8 @@ export async function runAgent(
     return { ok: false, error: "NOT_FOUND" };
   }
 
-  const clock = performance.now();
+  const startedAt = performance.now();
+  const clock = () => new Date(now.getTime() + performance.now() - startedAt);
   const started = await start(userId, conversationId, message.data, now);
   if (typeof started === "string") return { ok: false, error: started };
   if (started.state !== "agent") {
@@ -382,7 +449,8 @@ export async function runAgent(
   const turn: Turn = { actions: [] };
   let reply = "";
   try {
-    const { clientId, history, reminder } = started;
+    if (!started.hasCredit) throw new AgentError("daily_limit");
+    const { store, clientId, history, reminder } = started;
     const exchange = lastExchange(history);
     const context = {
       userId,
@@ -390,7 +458,9 @@ export async function runAgent(
       conversationId,
       exchange,
       reminder,
+      segment: store.segment,
       now,
+      clock,
     };
     reply = await converse(turn, context, started);
   } catch (error) {
@@ -398,21 +468,24 @@ export async function runAgent(
     turn.handoff ??= "unknown";
     turn.actions.push({ tool: "passar_recepcao", ok: true });
   }
-  if (turn.handoff) {
-    const { t } = getTerms(started.store.segment);
-    const isHealth = turn.handoff === "health";
-    const transfer = t(isHealth ? "transferencia_saude" : "transferencia");
-    reply = turn.change ? `${turn.change}. ${transfer}` : transfer;
+  const { actions, handoff, saved } = turn;
+  if (saved !== undefined) {
+    return {
+      ok: true,
+      reply: saved,
+      actions,
+      handedOff: handoff !== undefined,
+    };
   }
+  if (handoff) reply = serverReply(started.store.segment, { handoff });
 
-  const at = new Date(now.getTime() + performance.now() - clock);
-  const answer = { reply, handoff: turn.handoff };
-  const end = await finish(userId, conversationId, answer, now, at);
+  const id = { conversationId, startedAt: now };
+  const end = await finish(userId, id, { reply, handoff }, clock());
   if (!end) return { ok: false, error: "NOT_FOUND" };
   return {
     ok: true,
     reply: end.saved ? reply : "",
-    actions: turn.actions,
+    actions,
     handedOff: end.state !== "agent",
   };
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { authorNameSchema } from "@/lib/validation/panel";
 import {
   createAuthClient,
   isRefusal,
@@ -41,13 +42,13 @@ export async function deleteSessionCookies() {
 }
 
 /**
- * The signed-in user, or null. It asks the Auth server instead of only checking
+ * The answer of the Auth server, or null when signed out. It asks the Auth server instead of only checking
  * the token signature, because a token stays valid after its session ends.
  */
-export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+const readUser = cache(async () => {
   const supabase = await createSessionClient();
   const { data, error } = await supabase.auth.getUser();
-  if (data.user) return { id: data.user.id };
+  if (data.user) return data.user;
 
   // Only a refused session means "signed out". With the Auth server out of
   // reach there is no answer, and the request fails.
@@ -55,6 +56,21 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const reason = error?.code ?? error?.status ?? 0;
   throw new Error(`The session could not be checked (${reason})`);
 });
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const user = await readUser();
+  return user && { id: user.id };
+}
+
+/**
+ * Like `requireUser`, with the name to sign the messages of the reception. Only
+ * the name of the profile: the e-mail is personal and never goes to a message.
+ */
+export async function requireAuthor(): Promise<SessionUser & { name: string }> {
+  const user = (await readUser()) ?? redirect("/login");
+  const name = authorNameSchema.safeParse(user.user_metadata?.name);
+  return { id: user.id, name: name.data ?? "Recepção" };
+}
 
 /**
  * Call it in every page, action and route of the panel. The layout and the

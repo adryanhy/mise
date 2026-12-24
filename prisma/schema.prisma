@@ -27,6 +27,10 @@ model Store {
   slotStepMin       Int            @default(30) @map("slot_step_min")
   /// Only a demo store can be erased. The app cannot write it: an administrator does.
   isDemo            Boolean        @default(false) @map("is_demo")
+  /// The day that `agentAnswers` counts.
+  agentDay          DateTime?      @map("agent_day") @db.Date
+  /// Messages that the AI answered on `agentDay`, for the daily limit.
+  agentAnswers      Int            @default(0) @map("agent_answers")
   members           StoreMember[]
   weekdays          StoreWeekday[]
   professionals     Professional[]
@@ -210,6 +214,8 @@ model Conversation {
   lastMessageAt  DateTime          @default(now()) @map("last_message_at") @db.Timestamptz(3)
   /// Set while the agent writes an answer.
   agentBusySince DateTime?         @map("agent_busy_since") @db.Timestamptz(3)
+  /// Set when the reception gives it back to the agent, to undo it.
+  handedBackAt   DateTime?         @map("handed_back_at") @db.Timestamptz(3)
   client         Client            @relation(fields: [storeId, clientId], references: [storeId, id], onDelete: Restrict)
   messages       Message[]
 

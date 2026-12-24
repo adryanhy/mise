@@ -6,7 +6,7 @@ import type {
 } from "@/generated/prisma/client";
 import { businessInstant, businessNow } from "@/lib/business-date";
 import { lockStore } from "@/server/store/lock";
-import { withUserStore } from "@/server/with-store";
+import { withUserStore, type Tx } from "@/server/with-store";
 import {
   dayOf,
   evaluateSlot,
@@ -65,50 +65,65 @@ export async function book(
   input: BookInput,
   now: Date = new Date(),
 ): Promise<BookResult> {
-  const { clientId, procedureId, professionalId, source } = input;
-  const startsAt = new Date(instant.parse(input.startsAt));
-
-  return withUserStore<BookResult>(userId, async (tx, storeId) => {
+  return withUserStore(userId, async (tx, storeId) => {
     // Before reading, so that nobody takes the time in the middle.
     await lockStore(tx, storeId);
-    const offer = await loadOffer(tx, storeId, { procedureId, professionalId });
-    if (!offer) return { ok: false, error: "NOT_QUALIFIED" };
-
-    const error = refusal(offer, startsAt, now);
-    if (error) return { ok: false, error };
-
-    const endsAt = new Date(startsAt.getTime() + offer.durationMin * 60_000);
-    const taken = await tx.appointment.findFirst({
-      where: {
-        storeId,
-        professionalId,
-        status: { in: [...ACTIVE_STATUSES] },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-      },
-      select: { id: true },
-    });
-    if (taken) return { ok: false, error: "SLOT_TAKEN" };
-
-    const { id } = await tx.appointment.create({
-      data: {
-        storeId,
-        clientId,
-        procedureId,
-        professionalId,
-        startsAt,
-        endsAt,
-        source,
-      },
-      select: { id: true },
-    });
-    return {
-      ok: true,
-      appointmentId: id,
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
-    };
+    return bookInTx(tx, storeId, input, now);
   });
+}
+
+/**
+ * Part of a bigger transaction, which already has the lock of the store. After
+ * an error, nothing was written, and `clientId` was not called.
+ */
+export async function bookInTx(
+  tx: Tx,
+  storeId: string,
+  input: Omit<BookInput, "clientId"> & {
+    /** A function creates the client only when the time is free. */
+    clientId: string | (() => Promise<string>);
+  },
+  now: Date,
+): Promise<BookResult> {
+  const { clientId, procedureId, professionalId, source } = input;
+  const startsAt = new Date(instant.parse(input.startsAt));
+  const offer = await loadOffer(tx, storeId, { procedureId, professionalId });
+  if (!offer) return { ok: false, error: "NOT_QUALIFIED" };
+
+  const error = refusal(offer, startsAt, now);
+  if (error) return { ok: false, error };
+
+  const endsAt = new Date(startsAt.getTime() + offer.durationMin * 60_000);
+  const taken = await tx.appointment.findFirst({
+    where: {
+      storeId,
+      professionalId,
+      status: { in: [...ACTIVE_STATUSES] },
+      startsAt: { lt: endsAt },
+      endsAt: { gt: startsAt },
+    },
+    select: { id: true },
+  });
+  if (taken) return { ok: false, error: "SLOT_TAKEN" };
+
+  const { id } = await tx.appointment.create({
+    data: {
+      storeId,
+      clientId: typeof clientId === "string" ? clientId : await clientId(),
+      procedureId,
+      professionalId,
+      startsAt,
+      endsAt,
+      source,
+    },
+    select: { id: true },
+  });
+  return {
+    ok: true,
+    appointmentId: id,
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
+  };
 }
 
 /** The statuses that can come before each one. Nothing goes back to `pending`. */

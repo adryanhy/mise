@@ -122,7 +122,7 @@ O build não precisa de banco nem de segredos.
 - A loja (`store`) é a clínica. Profissionais, procedimentos, pacotes, clientes, atendimentos, conversas e mensagens têm a loja em todas as chaves: uma linha nunca aponta para outra loja.
 - O banco recusa dois atendimentos ativos (`pending` ou `confirmed`) do mesmo profissional no mesmo horário, atendimento que atravessa a meia-noite de `America/Sao_Paulo` e profissional que não faz o procedimento. Procedimento sem profissional não pode ser agendado.
 - A trava de horário usa a extensão `btree_gist` do PostgreSQL, criada pela migração no schema `extensions`.
-- A aplicação lê tudo da própria loja. No dia a dia, só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Criar o catálogo e apagar ficam para o "Recomeçar demo".
+- A aplicação lê tudo da própria loja. No dia a dia, só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Criar o catálogo e apagar ficam para o "Recomeçar demo", com uma exceção: a recepção desfaz um agendamento pendente que ela fez há menos de 10 segundos. O banco confere a origem, o status e o tempo.
 - Só os dados de exemplo têm datas passadas. O resto do código usa o relógio do servidor: `book` recusa horário que passou, e nenhuma data de criação vem do navegador ou da IA. O banco não confere isso, porque o mesmo papel grava os exemplos.
 - As leituras ficam em `src/server/clinic/catalog.ts` e só devolvem o que está ativo.
 - `src/server/schedule/slots.ts` calcula os horários livres por procedimento e profissional, os próximos dias com vaga e os dias em que a clínica abre.
@@ -133,8 +133,14 @@ O build não precisa de banco nem de segredos.
 - A ação `resetDemo`, em `src/app/(panel)/demo-actions.ts`, apaga os dados da loja do usuário e recria o exemplo de `src/server/demo/seed-estetica.ts`, numa transação só: se algo falhar, nada muda. A loja e o acesso do usuário continuam.
 - Só funciona com `DEMO_MODE="true"` e numa loja marcada com `store.is_demo`. Sem um dos dois, responde `DISABLED` e não apaga nada.
 - O banco também confere: sem `is_demo`, a aplicação não apaga nada nem cria catálogo, mesmo com `DEMO_MODE` ligado. A aplicação não consegue mudar essa marca. `npm run db:seed` marca as lojas de exemplo locais; em produção, o passo manual está em [docs/deploy.md](docs/deploy.md#ligar-a-demonstração).
+- As mensagens de uma loja de demonstração são apagadas depois de 24 horas, na próxima leitura, ou no próximo "Recomeçar demo". Uma loja sem a marca guarda tudo.
 - Nunca marque uma loja com dado real de clientes: qualquer usuário dela pode apagar tudo.
 - A agenda é relativa a hoje. Em dia fechado, os exemplos de hoje vão para o próximo dia aberto. Uma falta só existe num horário que passou: antes das 9h e em dia fechado, ela vai para o último dia aberto.
+
+## Ações do painel
+
+- As telas usam só as ações de `src/app/(panel)/demo-actions.ts`. As entradas, as respostas e os limites estão em [docs/demo-contracts.md](docs/demo-contracts.md).
+- `/demo/tecnico` mostra a demonstração inteira em HTML puro, para testar antes das telas novas, que vão ocupar o lugar dela. Só existe com `DEMO_MODE="true"` e pede login.
 
 ## Textos por segmento
 
@@ -153,6 +159,7 @@ O build não precisa de banco nem de segredos.
 | `DEMO_MODE`                | Opcional. Com `true`, libera o "Recomeçar demo", que apaga dados            |
 | `ANTHROPIC_API_KEY`        | Opcional. Chave da IA do atendente. Sem ela, a conversa vai para a recepção |
 | `AI_MODEL`                 | Opcional. Modelo do atendente. O padrão é `claude-haiku-5-5`                |
+| `AGENT_DAILY_LIMIT`        | Opcional. Respostas do atendente por loja, por dia. O padrão é 200          |
 
 Nunca envie o arquivo `.env` para o repositório.
 
@@ -160,6 +167,9 @@ Nunca envie o arquivo `.env` para o repositório.
 
 - O código fica em `src/server/agent/`. A IA só age pelas ferramentas de `tools.ts`, sempre para a cliente da conversa, e só agenda um horário que o atendente já escreveu e a cliente aceitou.
 - `sendReminder` escreve o lembrete na conversa e pergunta se a cliente confirma. A resposta só muda o último atendimento lembrado, enquanto estiver pendente. Uma resposta clara vale mesmo se a IA esquecer a ferramenta. Um "não vou" cancela e passa a conversa para a recepção. Se não ficar claro, o atendente pergunta de novo.
+- O agendamento, a confirmação ou o cancelamento e o texto que avisa a cliente são gravados juntos: ou os dois, ou nenhum. O servidor escreve esse texto, e a IA não é chamada de novo.
+- Se a cliente aceitou com clareza o horário oferecido, o servidor agenda mesmo que a IA esqueça a ferramenta. Se a IA escrever "agendado" sem nada na agenda, a cliente recebe a pergunta de novo, uma vez, e depois a recepção.
+- Cada loja tem um limite de respostas por dia (`AGENT_DAILY_LIMIT`). Acima dele, a conversa vai para a recepção sem chamar a IA. O "Recomeçar demo" não zera a conta.
 - Antes de enviar, o servidor confere os nomes de profissionais, e o procedimento da pergunta final, com o catálogo. Um nome que não existe passa a conversa para a recepção.
 - Vão para a Anthropic: as últimas 20 mensagens da conversa e os dados da clínica. Nome e telefone da cliente, do cadastro, não vão. Nada da conversa entra no log.
 - Avaliação manual, com a chave real e custo de centavos, no banco local: `npm run agent:eval`. Ela não roda no CI. Passe `ANTHROPIC_API_KEY` só pelo ambiente.

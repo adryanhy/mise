@@ -15,7 +15,8 @@ import type {
   MessageAuthor,
   PrismaClient,
 } from "@/generated/prisma/client";
-import { businessInstant } from "@/lib/business-date";
+import { businessInstant, toDbDate } from "@/lib/business-date";
+import * as messagesModule from "@/server/agent/messages";
 import { sendReminder } from "@/server/agent/reminder";
 import { runAgent } from "@/server/agent/run";
 // eslint-disable-next-line no-restricted-imports -- closes the pool that withUserStore leaves open
@@ -23,6 +24,7 @@ import { getDb } from "@/server/db";
 import { resetStore } from "@/server/demo/reset";
 import { createLocalAdminClient } from "../../prisma/local-admin";
 
+const original = messagesModule.addMessage;
 const store = { id: randomUUID(), userId: randomUUID() };
 const other = { id: randomUUID(), userId: randomUUID() };
 const ids = [store.id, other.id];
@@ -30,6 +32,7 @@ const ids = [store.id, other.id];
 const NOW = businessInstant("2026-12-22", "10:12");
 const TRANSFER = "Vou chamar a recepção para te ajudar com isso.";
 const HEALTH = "Essa dúvida é melhor com a nossa equipe. Já chamei a recepção.";
+const BOOKED = "Agendado: Drenagem, terça-feira, 29/12, às 10:00, com Juliana.";
 const OFFER =
   "Posso agendar Drenagem, terça-feira, 29/12, às 10:00, com Juliana?";
 
@@ -230,7 +233,7 @@ describe("a simple answer", () => {
 
   it("sends the last 20 messages, from one of the client", async () => {
     for (let index = 30; index > 0; index--) {
-      await say(index % 2 ? "agent" : "client", `m${index}`, index * 90);
+      await say(index % 2 ? "agent" : "client", `m${index}`, index * 45);
     }
     await say("system", "evento", 1);
     script(text("Olá!"));
@@ -377,12 +380,19 @@ describe("tools", () => {
 describe("agendar", () => {
   it("books what the agent offered and the client accepted", async () => {
     await say("agent", OFFER);
-    script(use(drainage()), text("Agendado!"));
+    script(use(drainage()));
 
-    expect(await send("Sim")).toMatchObject({
-      reply: "Agendado!",
+    expect(await send("Sim")).toEqual({
+      ok: true,
+      reply: BOOKED,
       actions: [{ tool: "agendar", ok: true }],
       handedOff: false,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect((await messages()).at(-1)).toEqual(["agent", BOOKED]);
+    expect(await conversation()).toMatchObject({
+      state: "agent",
+      agentBusySince: null,
     });
     expect(await bookings()).toMatchObject([
       {
@@ -403,10 +413,7 @@ describe("agendar", () => {
     const count = () =>
       admin.appointment.count({ where: { clientId: renata.id } });
     const before = await count();
-    script(
-      use(drainage({ cliente_id: renata.id, clientId: renata.id })),
-      text("Agendado!"),
-    );
+    script(use(drainage({ cliente_id: renata.id, clientId: renata.id })));
     await send("Sim");
     expect(await count()).toBe(before);
     expect(await bookings()).toHaveLength(1);
@@ -470,21 +477,44 @@ describe("agendar", () => {
 
   it("books once for each message", async () => {
     await say("agent", OFFER);
-    script(use(drainage(), drainage()), text("Agendado!"));
-    expect(await send("sim")).toMatchObject({
-      actions: [{ ok: true }, { ok: false }],
-    });
+    script(use(drainage(), drainage()));
+    expect(await send("sim")).toMatchObject({ actions: [{ ok: true }] });
     expect(await bookings()).toHaveLength(1);
   });
 
-  it("tells the client about the booking when the answer fails after it", async () => {
+  it("books and calls the reception in the same answer", async () => {
     await say("agent", OFFER);
-    script(use(drainage()), () => new Response("", { status: 529 }));
+    // The handoff comes last, and still goes together with the booking.
+    script(
+      use(drainage(), {
+        name: "passar_recepcao",
+        input: { motivo: "health" },
+      }),
+    );
     expect(await send("sim")).toMatchObject({
-      reply: `Agendado: Drenagem, terça-feira, 29/12, às 10:00, com Juliana. ${TRANSFER}`,
+      reply: `${BOOKED} ${HEALTH}`,
       handedOff: true,
     });
     expect(await bookings()).toHaveLength(1);
+    expect(await conversation()).toMatchObject({
+      state: "needs_reception",
+      handoffReason: "health",
+      agentBusySince: null,
+    });
+  });
+
+  it("does not book when the answer cannot be saved", async () => {
+    await say("agent", OFFER);
+    const spy = vi
+      .spyOn(messagesModule, "addMessage")
+      .mockImplementation(async (...args) => {
+        if (args[1].author === "agent") throw new Error("no");
+        return original(...args);
+      });
+    script(use(drainage()));
+    await expect(send("sim")).rejects.toThrow("no");
+    spy.mockRestore();
+    expect(await bookings()).toEqual([]);
   });
 
   it("does not book after the reception took the conversation", async () => {
@@ -498,9 +528,179 @@ describe("agendar", () => {
   });
 });
 
+describe("an answer that says it is booked", () => {
+  const AGAIN = `Ainda não agendei. ${OFFER}`;
+
+  async function booked(time: string) {
+    const startsAt = businessInstant("2026-12-29", time);
+    await admin.appointment.create({
+      data: {
+        storeId: store.id,
+        clientId,
+        procedureId: idOf.get("Drenagem")!,
+        professionalId: idOf.get("Juliana")!,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 50 * 60_000),
+        source: "reception",
+      },
+    });
+  }
+
+  it.each(["Agendado! Até lá.", "Certo.", "Seu horário foi cancelado."])(
+    "books what the client accepted when the model only writes %j",
+    async (reply) => {
+      await say("agent", OFFER);
+      script(text(reply));
+      expect(await send("sim")).toEqual({
+        ok: true,
+        reply: BOOKED,
+        actions: [{ tool: "agendar", ok: true }],
+        handedOff: false,
+      });
+      expect(await bookings()).toHaveLength(1);
+    },
+  );
+
+  it("does not book when the model calls the reception", async () => {
+    await say("agent", OFFER);
+    script(use({ name: "passar_recepcao", input: { motivo: "human" } }));
+    expect(await send("sim")).toMatchObject({ reply: TRANSFER });
+    expect(await bookings()).toEqual([]);
+  });
+
+  it("asks again once, and then calls the reception", async () => {
+    await say("agent", OFFER);
+    script(text("Está agendado!"), text("Marquei para você."));
+    expect(await send("acho que sim")).toMatchObject({
+      reply: AGAIN,
+      handedOff: false,
+    });
+    const later = new Date(NOW.getTime() + 60_000);
+    expect(await send("acho", later)).toMatchObject({
+      reply: TRANSFER,
+      handedOff: true,
+    });
+    expect(await bookings()).toEqual([]);
+    expect(logged.mock.calls).toEqual([["Agent failed: false_claim"]]);
+  });
+
+  it("books after the second question", async () => {
+    await say("agent", AGAIN);
+    script(text("Agendado!"));
+    expect(await send("sim")).toMatchObject({ reply: BOOKED });
+    expect(await bookings()).toHaveLength(1);
+  });
+
+  it.each([
+    "Agendado para 29/12 às 10:00!",
+    "Seu horário foi cancelado.",
+    "Prontinho, reservei.",
+  ])("never sends %j without anything in the schedule", async (reply) => {
+    script(text(reply));
+    expect(await send("Oi")).toMatchObject({
+      reply: TRANSFER,
+      handedOff: true,
+    });
+  });
+
+  it("keeps what is true, and corrects another time", async () => {
+    await booked("14:00");
+    const reply = "Você está agendada em 29/12 às 14:00.";
+    script(text(reply), text(reply.replace("14:00", "15:00")));
+    expect(await send("Que horas é o meu?")).toMatchObject({ reply });
+    expect(
+      await send("Certeza?", new Date(NOW.getTime() + 60_000)),
+    ).toMatchObject({
+      reply:
+        "O que está na agenda para você: Drenagem, terça-feira, 29/12, às 14:00, com Juliana.",
+      handedOff: false,
+    });
+  });
+
+  it("does not say it is booked after the time was taken", async () => {
+    await say("agent", OFFER);
+    const storeId = store.id;
+    const someone = await admin.client.create({
+      data: { storeId, name: "Outra Pessoa", phone: "(11) 90000-0002" },
+    });
+    const taken = await admin.appointment.create({
+      data: {
+        storeId,
+        clientId: someone.id,
+        procedureId: idOf.get("Drenagem")!,
+        professionalId: idOf.get("Juliana")!,
+        startsAt: businessInstant("2026-12-29", "10:00"),
+        endsAt: businessInstant("2026-12-29", "10:50"),
+        source: "reception",
+      },
+    });
+    script(text("Agendado!"));
+    const result = await send("sim");
+    await admin.appointment.delete({ where: { id: taken.id } });
+    expect(result).toMatchObject({
+      reply: TRANSFER,
+      actions: [{ tool: "agendar", ok: false }, { ok: true }],
+    });
+    expect(await bookings()).toEqual([]);
+  });
+});
+
+describe("the limit of the day", () => {
+  const used = () => admin.store.findUniqueOrThrow({ where: { id: store.id } });
+  const setUsed = (agentAnswers: number, day = "2026-12-22") =>
+    admin.store.update({
+      where: { id: store.id },
+      data: { agentAnswers, agentDay: toDbDate(day) },
+    });
+  afterEach(() => setUsed(0));
+
+  it("calls the reception after it, without a call to the AI", async () => {
+    vi.stubEnv("AGENT_DAILY_LIMIT", "2");
+    await setUsed(1);
+    const { updatedAt } = await used();
+    script(text("Olá!"));
+    expect(await send("Oi")).toMatchObject({ reply: "Olá!" });
+    expect(await used()).toMatchObject({ agentAnswers: 2, updatedAt });
+
+    expect(await send("Oi", new Date(NOW.getTime() + 60_000))).toEqual({
+      ok: true,
+      reply: TRANSFER,
+      actions: [{ tool: "passar_recepcao", ok: true }],
+      handedOff: true,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect((await used()).agentAnswers).toBe(2);
+    expect(logged.mock.calls).toEqual([["Agent failed: daily_limit"]]);
+  });
+
+  it("is 200 without the variable", async () => {
+    await setUsed(200);
+    expect(await send("Oi")).toMatchObject({ handedOff: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("starts again on another day", async () => {
+    await setUsed(200, "2026-12-21");
+    script(text("Olá!"));
+    expect(await send("Oi")).toMatchObject({ reply: "Olá!" });
+    expect(await used()).toMatchObject({
+      agentAnswers: 1,
+      agentDay: toDbDate("2026-12-22"),
+    });
+  });
+
+  it("does not count a message for the reception", async () => {
+    await setState("with_reception");
+    await setUsed(5);
+    await send("Oi");
+    expect((await used()).agentAnswers).toBe(5);
+  });
+});
+
 describe("reminder", () => {
   const CONFIRM = OFFER.replace("agendar", "confirmar");
   const REMINDER = `Olá! Passando para lembrar do seu horário. ${CONFIRM}`;
+  const CONFIRMED = BOOKED.replace("Agendado", "Confirmado");
   const OK = { ok: true };
   const NOT_PENDING = { ok: false, error: "NOT_PENDING" };
   const NOT_FOUND = { ok: false, error: "NOT_FOUND" };
@@ -600,10 +800,10 @@ describe("reminder", () => {
 
   it("confirms", async () => {
     const id = await reminded();
-    script(use(answer("confirmed")), text("Confirmado! Até lá."));
+    script(use(answer("confirmed")));
     expect(await send("Confirmo")).toEqual({
       ok: true,
-      reply: "Confirmado! Até lá.",
+      reply: CONFIRMED,
       actions: [{ tool: "responder_confirmacao", ok: true }],
       handedOff: false,
     });
@@ -647,7 +847,7 @@ describe("reminder", () => {
 
   it("asks again and then accepts the answer", async () => {
     const id = await reminded();
-    script(text(CONFIRM), use(answer("confirmed")), text("Confirmado!"));
+    script(text(CONFIRM), use(answer("confirmed")));
     await send("Talvez");
     expect(await statusOf(id)).toBe("pending");
     await send("sim", new Date(NOW.getTime() + 60_000));
@@ -661,10 +861,7 @@ describe("reminder", () => {
       OK,
     );
     expect(await remind(first)).toEqual(OK);
-    script(
-      use(answer("confirmed", { appointmentId: second, id: second })),
-      text("Confirmado!"),
-    );
+    script(use(answer("confirmed", { appointmentId: second, id: second })));
     await send("sim");
     expect(await statusOf(first)).toBe("confirmed");
     expect(await statusOf(second)).toBe("pending");
@@ -795,21 +992,12 @@ describe("reminder", () => {
 
   it("makes one change for each message", async () => {
     const id = await reminded();
-    script(use(answer("confirmed"), answer("cancelled")), text("Confirmado!"));
+    script(use(answer("confirmed"), answer("cancelled")));
     expect(await send("sim")).toMatchObject({
-      actions: [{ ok: true }, { ok: false }],
+      actions: [{ ok: true }],
       handedOff: false,
     });
     expect(await statusOf(id)).toBe("confirmed");
-  });
-
-  it("tells the client what changed when the answer fails after it", async () => {
-    await reminded();
-    script(use(answer("confirmed")), () => new Response("", { status: 529 }));
-    expect(await send("sim")).toMatchObject({
-      reply: `Confirmado: Drenagem, terça-feira, 29/12, às 10:00, com Juliana. ${TRANSFER}`,
-      handedOff: true,
-    });
   });
 
   it("can ask about a professional who left the catalog", async () => {

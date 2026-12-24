@@ -32,6 +32,11 @@ const envSchema = z.object({
   // every conversation go to the reception.
   ANTHROPIC_API_KEY: optionalText,
   AI_MODEL: optionalText.transform((value) => value ?? "claude-haiku-5-5"),
+  // Messages that the AI answers in a day, for each store. It limits the cost.
+  AGENT_DAILY_LIMIT: optionalText
+    .transform((value) => value ?? "200")
+    .pipe(z.string().regex(/^\d{1,6}$/))
+    .transform(Number),
 });
 
 export type Env = z.infer<typeof envSchema>;

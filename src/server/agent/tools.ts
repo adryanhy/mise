@@ -14,18 +14,29 @@ import {
   listPackages,
   listProcedures,
   listProfessionals,
+  type Procedure,
+  type Professional,
 } from "@/server/clinic/catalog";
-import { book, type BookError } from "@/server/schedule/book";
+import { bookInTx, type BookError } from "@/server/schedule/book";
 import { getScheduleSettings } from "@/server/schedule/settings";
 import {
   freeSlots,
   nextDaysWithSlots,
   type DayWithSlots,
 } from "@/server/schedule/slots";
-import type { ToolDefinition } from "./client";
-import { wasAnswered, wasOffered, type LastExchange } from "./confirmation";
+import { lockStore } from "@/server/store/lock";
+import { withUserStore, type Tx } from "@/server/with-store";
+import { AgentError, type ToolDefinition } from "./client";
+import {
+  asksToBook,
+  offeredTime,
+  wasAnswered,
+  wasOffered,
+  type LastExchange,
+} from "./confirmation";
 import { dayLabel, describeBooking, WEEKDAYS } from "./dates";
 import { answerReminder, type Reminder } from "./reminder";
+import { readTurn, saveAnswer, serverReply } from "./turn";
 
 /** The scope of the tools. The server fixes it, and the model never sees it. */
 export type ToolContext = {
@@ -36,15 +47,21 @@ export type ToolContext = {
   exchange: LastExchange;
   /** The only appointment whose status the agent can change. */
   reminder: Reminder | null;
+  segment: string;
+  /** Why the conversation goes to the reception, if this answer said so. */
+  handoff?: HandoffReason;
+  /** When the message arrived, which is also the mark of this answer. */
   now: Date;
+  /** The time of a message written now. */
+  clock: () => Date;
 };
 
 export type ToolOutcome = {
   ok: boolean;
   /** For the model. */
   content: string;
-  /** What changed in the schedule, to tell the client. */
-  change?: string;
+  /** Already saved, together with the change that it tells. It ends the turn. */
+  reply?: string;
   handoff?: HandoffReason;
 };
 
@@ -204,10 +221,40 @@ async function availableSlots(
   });
 }
 
+/**
+ * Changes the schedule and tells the client in one transaction, so that nobody
+ * sees one without the other. `write` changes nothing when it returns an error.
+ */
+async function changeSchedule(
+  context: ToolContext,
+  write: (
+    tx: Tx,
+    storeId: string,
+  ) => Promise<{ change: string; handoff?: HandoffReason } | { error: string }>,
+): Promise<ToolOutcome> {
+  const { userId, conversationId, segment, now, clock } = context;
+  const turn = { conversationId, startedAt: now };
+  return withUserStore(userId, async (tx, storeId) => {
+    await lockStore(tx, storeId);
+    // The reception took the conversation in the meantime.
+    if (!(await readTurn(tx, storeId, turn))?.isOpen) {
+      throw new AgentError("interrupted");
+    }
+    const result = await write(tx, storeId);
+    if ("error" in result) return refuse(result.error);
+    const { change } = result;
+    const handoff = context.handoff ?? result.handoff;
+    const reply = serverReply(segment, { change, handoff });
+    await saveAnswer(tx, storeId, turn, { reply, handoff }, clock());
+    return { ...done({}), reply, handoff };
+  });
+}
+
 async function bookSlot(
-  { userId, clientId, exchange, now }: ToolContext,
+  context: ToolContext,
   input: z.infer<typeof bookInput>,
 ) {
+  const { userId, clientId, exchange, now } = context;
   const [date, time] = input.inicio;
   const [all, professionals] = await Promise.all([
     listProcedures(userId),
@@ -239,25 +286,30 @@ async function bookSlot(
     );
   }
 
-  const result = await book(
-    userId,
-    {
-      clientId,
-      procedureId: procedure.id,
-      professionalId: professional.id,
-      startsAt: businessInstant(date, time).toISOString(),
-      source: "agent",
-    },
-    now,
-  );
-  if (!result.ok) return refuse(BOOK_ERRORS[result.error]);
-  return { ...done({ agendado: summary }), change: `Agendado: ${summary}` };
+  return changeSchedule(context, async (tx, storeId) => {
+    const result = await bookInTx(
+      tx,
+      storeId,
+      {
+        clientId,
+        procedureId: procedure.id,
+        professionalId: professional.id,
+        startsAt: businessInstant(date, time).toISOString(),
+        source: "agent",
+      },
+      now,
+    );
+    return result.ok
+      ? { change: `Agendado: ${summary}` }
+      : { error: BOOK_ERRORS[result.error] };
+  });
 }
 
 async function answerConfirmation(
-  { userId, conversationId, exchange, reminder, now }: ToolContext,
+  context: ToolContext,
   { status }: z.infer<typeof answerInput>,
 ): Promise<ToolOutcome> {
+  const { clientId, exchange, reminder, now } = context;
   if (!reminder) return refuse("Nenhum horário aguarda confirmação.");
   const { summary } = reminder;
   const isYes = status === "confirmed";
@@ -266,17 +318,58 @@ async function answerConfirmation(
       `Nada mudou: falta uma resposta clara. Pergunte exatamente: "Posso ${isYes ? "confirmar" : "cancelar"} ${summary}?" e espere a resposta.`,
     );
   }
-  if (!(await answerReminder(userId, conversationId, reminder, status, now))) {
-    return refuse("Nada mudou: esse horário não aguarda mais confirmação.");
-  }
-  return isYes
-    ? { ...done({ confirmado: summary }), change: `Confirmado: ${summary}` }
-    : {
-        ...done({ cancelado: summary }),
-        change: `Cancelado: ${summary}`,
-        // The reception offers another time.
-        handoff: "reschedule",
+  return changeSchedule(context, async (tx, storeId) => {
+    if (!(await answerReminder(tx, storeId, clientId, reminder, status, now))) {
+      return {
+        error: "Nada mudou: esse horário não aguarda mais confirmação.",
       };
+    }
+    return isYes
+      ? { change: `Confirmado: ${summary}` }
+      : // The reception offers another time.
+        { change: `Cancelado: ${summary}`, handoff: "reschedule" };
+  });
+}
+
+export type Offered = {
+  procedures: Procedure[];
+  professionals: Professional[];
+};
+
+/**
+ * The input of `agendar` for the question "Posso agendar ...?" that the client
+ * has just accepted, if it can only mean one booking.
+ */
+export function acceptedBooking(
+  { exchange, now }: ToolContext,
+  { procedures, professionals }: Offered,
+): z.input<typeof bookInput> | null {
+  const { offer } = exchange;
+  if (offer === null || !asksToBook(offer)) return null;
+  const when = offeredTime(offer, businessNow(now).date);
+  if (!when) return null;
+  const accepted = procedures.flatMap((procedure) => {
+    const able = professionals.filter(({ id }) =>
+      procedure.professionalIds.includes(id),
+    );
+    return able
+      .filter((professional) =>
+        wasOffered(exchange, {
+          ...when,
+          procedure: procedure.name,
+          professional: professional.name,
+          otherProfessionals: able
+            .filter(({ id }) => id !== professional.id)
+            .map(({ name }) => name),
+        }),
+      )
+      .map(({ id }) => ({
+        procedimento_id: procedure.id,
+        profissional_id: id,
+        inicio: `${when.date}T${when.time}`,
+      }));
+  });
+  return accepted.length === 1 ? accepted[0]! : null;
 }
 
 /** The clear answer to the reminder, if the client gave one. */
