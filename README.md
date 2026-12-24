@@ -116,6 +116,19 @@ O build não precisa de banco nem de segredos.
 - A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário.
 - Salvar com uma versão antiga dos horários (outra aba) não grava nada e oferece recarregar.
 
+## Clínica
+
+- A loja (`store`) é a clínica. Profissionais, procedimentos, pacotes, clientes, atendimentos, conversas e mensagens têm a loja em todas as chaves: uma linha nunca aponta para outra loja.
+- O banco recusa dois atendimentos ativos (`pending` ou `confirmed`) do mesmo profissional no mesmo horário, atendimento que atravessa a meia-noite de `America/Sao_Paulo` e profissional que não faz o procedimento. Procedimento sem profissional não pode ser agendado.
+- A trava de horário usa a extensão `btree_gist` do PostgreSQL, criada pela migração no schema `extensions`.
+- A aplicação lê tudo da própria loja, mas só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Ela não apaga nada.
+- As leituras ficam em `src/server/clinic/catalog.ts` e só devolvem o que está ativo.
+
+## Textos por segmento
+
+- As palavras que mudam por segmento ficam em `src/lib/terms/segments.json`. No código, use `getTerms(segment).t("cliente")`, nunca a palavra.
+- Segmento, chave ou valor que falta gera erro em desenvolvimento e nos testes. Em produção, entra o texto do segmento padrão.
+
 ## Variáveis de ambiente
 
 | Nome                       | Uso                                                           |

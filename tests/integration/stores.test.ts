@@ -122,31 +122,54 @@ describe("app_runtime role", () => {
     const grantee = "app_runtime";
     expect(tables).toEqual(
       [
-        ["store", "SELECT"],
-        ["store_member", "SELECT"],
-        ["store_weekday", "SELECT"],
-      ].map(([table, privilege]) => ({ table, grantee, privilege })),
+        "appointment",
+        "client",
+        "conversation",
+        "message",
+        "package",
+        "procedure",
+        "procedure_professional",
+        "professional",
+        "store",
+        "store_member",
+        "store_weekday",
+      ].map((table) => ({ table, grantee, privilege: "SELECT" })),
     );
-    expect(columns).toEqual([
-      {
-        table: "store",
+    expect(columns).toEqual(
+      [
+        [
+          "appointment",
+          "INSERT",
+          "client_id created_at ends_at package_label procedure_id professional_id reminder_sent_at source starts_at status store_id updated_at",
+        ],
+        ["appointment", "UPDATE", "reminder_sent_at status updated_at"],
+        ["client", "INSERT", "name phone store_id"],
+        [
+          "conversation",
+          "INSERT",
+          "agent_busy_since client_id handoff_reason last_message_at state store_id",
+        ],
+        [
+          "conversation",
+          "UPDATE",
+          "agent_busy_since handoff_reason last_message_at state",
+        ],
+        [
+          "message",
+          "INSERT",
+          "author author_name body conversation_id created_at store_id",
+        ],
+        ["procedure", "UPDATE", "price_cents"],
+        ["store", "UPDATE", "name schedule_updated_at updated_at"],
+        ["store_weekday", "INSERT", "closes_at opens_at store_id weekday"],
+        ["store_weekday", "UPDATE", "closes_at opens_at"],
+      ].map(([table, privilege, names]) => ({
+        table,
         grantee,
-        privilege: "UPDATE",
-        columns: ["name", "schedule_updated_at", "updated_at"],
-      },
-      {
-        table: "store_weekday",
-        grantee,
-        privilege: "INSERT",
-        columns: ["closes_at", "opens_at", "store_id", "weekday"],
-      },
-      {
-        table: "store_weekday",
-        grantee,
-        privilege: "UPDATE",
-        columns: ["closes_at", "opens_at"],
-      },
-    ]);
+        privilege,
+        columns: names?.split(" "),
+      })),
+    );
   });
 
   it("cannot run DDL", async () => {
