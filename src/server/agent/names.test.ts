@@ -18,6 +18,10 @@ describe("checkNames", () => {
     "A Juliana atende na Rua Exemplo, 123. Quer agendar?",
     "Seu laser ficou para sábado, com a Juliana. Até lá!",
     "Pode falar com a recepção.",
+    "Vou falar com a Equipe para você.",
+    "Um momento, com a Recepção.",
+    "Atendemos às 10:00. Você pode tirar isso com a Clínica.",
+    "Às 10:00, com a Doutora Camila.",
     "Olá! 😊",
   ])("keeps %j", (text) => {
     expect(check(text)).toBe(text);
@@ -41,6 +45,9 @@ describe("checkNames", () => {
   it.each([
     "Tenho 10:00 com a Fernanda.",
     "A Dra. Paula atende às 10:00.",
+    "Com a Fernanda tem às 14h.",
+    "Tenho 10:00 com a Juliana ou com a Paula.",
+    "Às 10:00, com a Doutora Paula.",
     "Fale com o Dr. Marcos.",
     "Posso agendar Laser, terça-feira, 29/12, às 10:00, com Fernanda?",
     "Posso agendar Bronzeamento, terça-feira, 29/12, às 10:00, com Juliana?",

@@ -832,6 +832,16 @@ describe("names in the answer", () => {
     expect((await messages()).at(-1)).toEqual(["agent", OFFER]);
   });
 
+  it.each([
+    "Vou falar com a Equipe para você.",
+    "Um momento, com a Recepção.",
+    "Você pode tirar isso com a Clínica.",
+    "Fale com a Recepção, com a Equipe ou com a Clínica das 9:00 às 19:00.",
+  ])("does not take %j for a person", async (reply) => {
+    script(text(reply));
+    expect(await send("Oi")).toMatchObject({ reply, handedOff: false });
+  });
+
   it("calls the reception for a professional who does not exist", async () => {
     script(text("Tenho 10:00 com a Dra. Fernanda."));
     expect(await send("Tem horário?")).toMatchObject({

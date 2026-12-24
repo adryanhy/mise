@@ -12,11 +12,13 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const TITLE = /^(?:Dra?|Doutora?)\.?\s+/;
 const NAME = "\\p{Lu}\\p{Ll}+";
-/** "Dra. Paula" and "com a Paula". Without the article it can be anything. */
-const PERSON = new RegExp(
-  `(?:\\b(?:Dra?|Doutora?)\\.?|\\b[Cc]om (?:a|o))\\s+(?:Dra?\\.?\\s+)?(${NAME})`,
-  "gu",
-);
+/** "Dra. Paula" */
+const TITLED = new RegExp(`\\b(?:Dra?|Doutora?)\\.?\\s+(${NAME})`, "gu");
+/** "Com a Paula" can be "com a Equipe": it only counts next to a time. */
+const WITH = new RegExp(`\\b[Cc]om (?:a|o)\\s+(${NAME})`, "gu");
+const TIME = /\d(?::\d{2}|\s?h)/;
+const SENTENCE_END = /[!?\n]|\.(?=\s|$)/;
+
 /** The names in "Posso agendar Laser, terça-feira, 29/12, às 10:00, com Ana?". */
 const QUESTION =
   /[Pp]osso (?:agendar|confirmar|cancelar) (\p{Lu}[^,?]*),[^?]*?\bcom (?:a |o )?(\p{Lu}[^,?]*)\?/gu;
@@ -53,9 +55,16 @@ export function checkNames(
       )
     : text;
 
-  for (const [, name] of checked.matchAll(PERSON)) {
-    if (!allowed.has(plain(name!))) return null;
-  }
+  const cited = [
+    ...checked.matchAll(TITLED),
+    ...checked
+      .split(SENTENCE_END)
+      .filter((sentence) => TIME.test(sentence))
+      .flatMap((sentence) => [...sentence.matchAll(WITH)]),
+  ].map(([, name]) => plain(name!));
+  // "Doutora" is a title here, and TITLED has the name.
+  if (cited.some((name) => !allowed.has(name) && !/^d(?:outo)?ra?$/.test(name)))
+    return null;
   const mentions = (part: string, all: string[]) =>
     all.some((name) =>
       ` ${wordsOf(part).join(" ")} `.includes(` ${wordsOf(name).join(" ")} `),

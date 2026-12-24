@@ -283,6 +283,7 @@ async function converse(
     context.now,
     context.reminder,
   );
+  const { t } = getTerms(store.segment);
   const tools = toolDefinitions(context);
   const messages = toChat(history);
 
@@ -296,6 +297,11 @@ async function converse(
         throw new AgentError("invalid_answer");
       const known = [
         store.name,
+        // "Com a Equipe", "com a Recepção" and the word for the business.
+        t("negocio"),
+        t("aba_negocio"),
+        t("transferencia"),
+        t("transferencia_saude"),
         ...professionals.map(({ roleLabel }) => roleLabel),
         ...packages.map(({ name }) => name),
         ...history.map(({ body }) => body),
