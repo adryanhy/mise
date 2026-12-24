@@ -235,6 +235,8 @@ describe("claimsChange", () => {
     "RESERVADO",
     "Posso ajudar em algo mais? Seu horário está confirmado.",
     "Não se preocupe, já está agendado.",
+    "Seu horário está garantido!",
+    "Garanti sua vaga às 14:00.",
   ])("finds a booking in %j", (text) => {
     expect(claimsChange(text)).toBe("booked");
   });
@@ -259,6 +261,7 @@ describe("claimsChange", () => {
     "Quando estiver agendado, você recebe um lembrete.",
     "Para agendar, preciso do dia e do horário.",
     "Atendemos com hora marcada.",
+    "Ainda não está garantido.",
   ])("finds nothing in %j", (text) => {
     expect(claimsChange(text)).toBeNull();
   });

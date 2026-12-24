@@ -445,6 +445,7 @@ describe("undoBooking", () => {
     ["made more than 10 seconds ago", OLD],
     ["already confirmed", { status: "confirmed" }],
     ["already cancelled", { status: "cancelled" }],
+    ["with a reminder", { reminderSentAt: new Date() }],
   ])("keeps one %s, in the code and in the database", async (_, data) => {
     const id = await reserved(real);
     await change(id, data);
@@ -467,6 +468,66 @@ describe("undoBooking", () => {
     const id = await reserved();
     expect(await sendReminder(demo.userId, id, NOW)).toEqual(OK);
     expect(await undoBooking(demo.userId, id)).toEqual(NOT_ALLOWED);
+  });
+
+  describe("with a new client", () => {
+    const PHONE = "(11) 90000-0050";
+    const book = async (store: Store) => {
+      const client = { name: "Cliente Exemplo", phone: PHONE };
+      const result = await reserve(store, { client });
+      if (!result.ok) throw new Error(result.error);
+      return result.appointmentId;
+    };
+    const saved = ({ id: storeId }: Store) =>
+      admin.client.count({ where: { storeId, phone: PHONE } });
+    /** Straight to the database, without the checks of the code. */
+    const eraseClient = ({ userId }: Store, id: string) =>
+      withUserStore(userId, (tx) => tx.client.deleteMany({ where: { id } }));
+
+    it.each([
+      ["a demo store", demo],
+      ["another store", real],
+    ])("erases the client too in %s", async (_, store) => {
+      const id = await book(store);
+      expect(await saved(store)).toBe(1);
+      expect(await undoBooking(store.userId, id)).toEqual(OK);
+      expect(await saved(store)).toBe(0);
+    });
+
+    it("keeps a client with a conversation or another appointment", async () => {
+      const first = await book(real);
+      const { id: clientId } = await clientOf("Cliente Exemplo", real);
+      const startsAt = businessInstant(DAY, "15:00").toISOString();
+      const second = await reserve(real, {
+        client: { id: clientId },
+        startsAt,
+      });
+      if (!second.ok) throw new Error(second.error);
+      expect(await undoBooking(real.userId, first)).toEqual(OK);
+      expect(await saved(real)).toBe(1);
+
+      await admin.conversation.create({ data: { storeId: real.id, clientId } });
+      expect(await undoBooking(real.userId, second.appointmentId)).toEqual(OK);
+      expect(await saved(real)).toBe(1);
+      await expect(eraseClient(real, clientId)).rejects.toThrow();
+    });
+
+    it("keeps a client saved more than 10 seconds ago", async () => {
+      const id = await book(real);
+      const client = await clientOf("Cliente Exemplo", real);
+      await admin.client.update({ where: { id: client.id }, data: OLD });
+      expect(await undoBooking(real.userId, id)).toEqual(OK);
+      expect(await eraseClient(real, client.id)).toEqual({ count: 0 });
+      expect(await saved(real)).toBe(1);
+    });
+
+    it("never reaches the client of another store", async () => {
+      const { id } = await admin.client.create({
+        data: { storeId: real.id, name: "Cliente Exemplo", phone: PHONE },
+      });
+      expect(await eraseClient(demo, id)).toEqual({ count: 0 });
+      expect(await saved(real)).toBe(1);
+    });
   });
 
   it("never reaches another store in the database", async () => {
@@ -669,6 +730,18 @@ describe("the simulated client", () => {
     await clientOf("Cliente da demo 2");
   });
 
+  it("takes the first free number", async () => {
+    const phone = "(11) 90000-0012";
+    const data = { storeId: demo.id, name: "Cliente da demo 2", phone };
+    await admin.client.create({ data });
+    await sendAsClient(demo.userId, null, "Oi", NOW);
+    await sendAsClient(demo.userId, null, "Oi", NOW);
+    await clientOf("Cliente da demo 1");
+    expect(await clientOf("Cliente da demo 3")).toMatchObject({
+      phone: "(11) 90000-0013",
+    });
+  });
+
   it("stops at 30 until the next reset", async () => {
     await admin.client.createMany({
       data: Array.from({ length: 30 }, (_, index) => ({
@@ -722,6 +795,7 @@ describe("the messages of the demo", () => {
     ["listConversations", () => listConversations(demo.userId, old)],
     ["getConversation", () => getConversation(demo.userId, randomUUID(), old)],
     ["getClientView", () => getClientView(demo.userId, randomUUID(), old)],
+    ["searchClients", () => searchClients(demo.userId, "", old)],
   ])("are erased after 24 hours by %s", async (_, read) => {
     expect(await count(demo)).toEqual([10, 3]);
     await read();
@@ -743,6 +817,34 @@ describe("the messages of the demo", () => {
     await listConversations(real.userId, at(1000 * HOUR));
     await getDayAgenda(real.userId, DAY, at(1000 * HOUR));
     expect(await count(real)).toEqual([10, 3]);
+  });
+
+  it.each([
+    ["erased after 24 hours without an appointment", demo, HOUR, 0],
+    ["kept for 24 hours", demo, -HOUR, 1],
+    ["kept in a store that is not a demo", real, HOUR, 1],
+  ])("come from clients that are %s", async (_, store, age, left) => {
+    const createdAt = new Date(old.getTime() - 24 * HOUR - age);
+    const phone = "(11) 90000-0050";
+    const data = {
+      storeId: store.id,
+      name: "Cliente Exemplo",
+      phone,
+      createdAt,
+    };
+    const { id } = await admin.client.create({ data });
+    // Nothing else is old, so only the client asks for the cleanup.
+    await admin.message.deleteMany({ where: { storeId: store.id } });
+    await searchClients(store.userId, "", old);
+    expect(await admin.client.count({ where: { id } })).toBe(left);
+  });
+
+  it("leave a client with an appointment", async () => {
+    const { id } = await clientOf("Beatriz Lima");
+    await reserved();
+    await admin.client.update({ where: { id }, data: { createdAt: NOW } });
+    await searchClients(demo.userId, "", old);
+    expect(await admin.client.count({ where: { id } })).toBe(1);
   });
 
   it("do not give more answers of the agent after a reset", async () => {

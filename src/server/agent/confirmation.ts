@@ -193,7 +193,7 @@ export const claimsAnswer = (text: string): boolean =>
 
 // Some words of a text that says that something happened to the schedule.
 const BOOKED =
-  /\b(?:agend|marc|reserv|confirm)(?:ad[oa]s?|ei|amos)\b|\bmarquei\b/g;
+  /\b(?:agend|marc|reserv|confirm)(?:ad[oa]s?|ei|amos)\b|\bmarquei\b|\bgaranti(?:d[oa]s?|mos)?\b/g;
 const CANCELLED =
   /\b(?:cancel|desmarc|remarc)(?:ad[oa]s?|ei|amos)\b|\b(?:des|re)marquei\b/g;
 /** Before the word, in the same clause, these make it something else. */

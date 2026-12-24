@@ -158,7 +158,7 @@ describe("app_runtime role", () => {
           "client_id created_at ends_at package_label procedure_id professional_id reminder_sent_at source starts_at status store_id updated_at",
         ],
         ["appointment", "UPDATE", "reminder_sent_at status updated_at"],
-        ["client", "INSERT", "name phone store_id"],
+        ["client", "INSERT", "created_at name phone store_id"],
         [
           "conversation",
           "INSERT",

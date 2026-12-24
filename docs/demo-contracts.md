@@ -63,7 +63,7 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 - `searchClients`: parte do nome ou do telefone, até 80 caracteres. Devolve até 10. Vazio devolve as primeiras.
 - `findFreeSlots`: `{ procedureId, professionalId?, date }`.
 - `bookByReception`: `{ client, procedureId, professionalId, startsAt }`. `client` é `{ id }` ou `{ name, phone }`. Uma cliente nova só é gravada junto com o agendamento. O horário precisa ser um dos que `findFreeSlots` devolve.
-- `undoBooking` apaga o registro. Só vale para agendamento da recepção, pendente, com menos de 10 segundos e sem lembrete enviado. A cliente nova, se houver, continua cadastrada.
+- `undoBooking` apaga o registro. Só vale para agendamento da recepção, pendente, com menos de 10 segundos e sem lembrete enviado. A cliente nova, salva junto com ele, também é apagada, se não tiver outro atendimento nem conversa.
 - `markMissed` só vale depois do horário do atendimento. `sendReminder`, só antes, e só uma vez.
 
 ## Clínica
@@ -85,5 +85,5 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 ## Dados pessoais na demonstração
 
 - As mensagens somem no próximo "Recomeçar demo" ou 24 horas depois, na próxima leitura.
-- Nome e telefone que a recepção digita para uma cliente nova ficam até o próximo "Recomeçar demo". Use só dados fictícios.
+- Clientes sem atendimento nem conversa também somem 24 horas depois do cadastro, na próxima leitura. Com atendimento, nome e telefone ficam até o próximo "Recomeçar demo". Use só dados fictícios.
 - Nada das conversas vai para o log. A IA recebe só as últimas 20 mensagens, sem o nome e o telefone do cadastro.

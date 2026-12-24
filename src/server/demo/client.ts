@@ -10,7 +10,7 @@ import { lockStore } from "@/server/store/lock";
 import { withUserStore, type Tx } from "@/server/with-store";
 import { forgetOldTalk } from "./cleanup";
 
-/** Until the next reset. */
+/** At the same time. The cleanup and the reset make room for others. */
 const MAX_CLIENTS = 30;
 /** After the phones of the example. All of them are fictitious. */
 const FIRST_PHONE = 11;
@@ -56,13 +56,18 @@ async function startConversation(
   now: Date,
 ): Promise<string | null> {
   const prefix = getTerms(segment).t("cliente_demo");
-  const existing = await tx.client.count({
+  const existing = await tx.client.findMany({
     where: { storeId, name: { startsWith: `${prefix} ` } },
+    select: { name: true },
   });
-  if (existing >= MAX_CLIENTS) return null;
-  const phone = `(11) 90000-${String(FIRST_PHONE + existing).padStart(4, "0")}`;
+  const names = new Set(existing.map(({ name }) => name));
+  // The first free one: the cleanup can erase number 1 and keep number 2.
+  let number = 1;
+  while (names.has(`${prefix} ${number}`)) number++;
+  if (number > MAX_CLIENTS) return null;
+  const phone = `(11) 90000-${String(FIRST_PHONE + number - 1).padStart(4, "0")}`;
   const { id: clientId } = await tx.client.create({
-    data: { storeId, name: `${prefix} ${existing + 1}`, phone },
+    data: { storeId, name: `${prefix} ${number}`, phone },
     select: { id: true },
   });
   const { id } = await tx.conversation.create({

@@ -155,13 +155,15 @@ export async function getDayAgenda(
 export async function searchClients(
   userId: string,
   query: unknown,
+  now: Date = new Date(),
 ): Promise<{ ok: true; clients: FoundClient[] } | Invalid> {
   const text = clientSearchSchema.safeParse(query);
   if (!text.success) return INVALID;
   // Without it, "%" and "_" match anything.
   const contains = text.data.replace(/[\\%_]/g, "\\$&");
-  const clients = await withUserStore(userId, (tx, storeId) =>
-    tx.client.findMany({
+  const clients = await withUserStore(userId, async (tx, storeId) => {
+    await forgetOldTalk(tx, storeId, now);
+    return tx.client.findMany({
       where: {
         storeId,
         OR: [
@@ -172,8 +174,8 @@ export async function searchClients(
       select: { id: true, name: true, phone: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: 10,
-    }),
-  );
+    });
+  });
   return { ok: true, clients };
 }
 
@@ -224,6 +226,7 @@ export async function bookByReception(
  * Erases a booking that the reception has just made. The policy of the database
  * asks for the same, but a demo store has another one that allows more. After
  * the reminder the client already knows about it, so it can only be cancelled.
+ * A client saved together with the booking goes too.
  */
 export async function undoBooking(
   userId: string,
@@ -235,19 +238,32 @@ export async function undoBooking(
   return withUserStore<SetStatusResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
     const where = { id: id.data, storeId };
-    if (!(await tx.appointment.findFirst({ where, select: { id: true } }))) {
-      return { ok: false, error: "NOT_FOUND" };
-    }
+    const found = await tx.appointment.findFirst({
+      where,
+      select: { clientId: true },
+    });
+    if (!found) return { ok: false, error: "NOT_FOUND" };
+    const createdAt = { gt: new Date(now.getTime() - UNDO_MS) };
     const { count } = await tx.appointment.deleteMany({
       where: {
         ...where,
         source: "reception",
         status: "pending",
         reminderSentAt: null,
-        createdAt: { gt: new Date(now.getTime() - UNDO_MS) },
+        createdAt,
       },
     });
-    return count === 1 ? { ok: true } : { ok: false, error: "NOT_ALLOWED" };
+    if (count !== 1) return { ok: false, error: "NOT_ALLOWED" };
+    await tx.client.deleteMany({
+      where: {
+        id: found.clientId,
+        storeId,
+        createdAt,
+        appointments: { none: {} },
+        conversations: { none: {} },
+      },
+    });
+    return { ok: true };
   });
 }
 
