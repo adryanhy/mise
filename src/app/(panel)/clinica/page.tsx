@@ -32,7 +32,7 @@ export default async function ClinicPage() {
           <li key={href}>
             <Link
               href={href}
-              className="flex min-h-14 items-center justify-between gap-3 rounded-block px-4 py-2.5 font-bold"
+              className="flex min-h-14 items-center justify-between gap-[12px] rounded-block px-[16px] py-2.5 font-bold"
             >
               {label}
               <Icon name="chevron" className="size-4.5 text-muted" />

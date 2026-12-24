@@ -27,7 +27,8 @@ export function ThemeChoice() {
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-extrabold">Aparência</legend>
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* One per line when the letters of the browser are large. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-1.5">
         {THEMES.map((theme) => (
           <label
             key={theme}

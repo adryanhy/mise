@@ -11,7 +11,8 @@ const isInside = (path: string, parent: string) =>
 
 /**
  * The navigation of the panel: a floating bar on the phone and a group at the
- * top on a larger screen. `waiting` is how many conversations need the reception.
+ * top on a larger screen. The space of the bar is in px, to leave room for
+ * large letters. `waiting` is how many conversations need the reception.
  */
 export function Tabs({
   clinicLabel,
@@ -40,7 +41,7 @@ export function Tabs({
   return (
     <nav
       aria-label="Painel"
-      className="fixed inset-x-3.5 bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-1.5 shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none"
+      className="fixed inset-x-[14px] bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-[6px] shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none"
     >
       {tabs.map(({ href, label, icon, paths }) => {
         const isActive =
