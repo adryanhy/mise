@@ -16,7 +16,7 @@ beforeEach(() => {
   for (const [name, value] of Object.entries({
     APP_URL: "http://localhost:3000",
     DATABASE_URL: "postgresql://user:pass@127.0.0.1:5432/db",
-    SUPABASE_URL: "http://127.0.0.1:55421",
+    SUPABASE_URL: "http://127.0.0.1:25421",
     SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
     ANTHROPIC_API_KEY: "example-key",
     AI_MODEL: "",

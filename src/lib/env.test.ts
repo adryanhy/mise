@@ -4,7 +4,7 @@ import { getEnv } from "./env";
 const valid = {
   APP_URL: "http://localhost:3000",
   DATABASE_URL: "postgresql://user:pass@127.0.0.1:5432/db",
-  SUPABASE_URL: "http://127.0.0.1:55421",
+  SUPABASE_URL: "http://127.0.0.1:25421",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
 };
 
@@ -25,7 +25,7 @@ describe("getEnv", () => {
   it.each([
     { DATABASE_URL: "postgres://user:pass@127.0.0.1:5432/db" },
     { APP_URL: "https://example.com" },
-    { SUPABASE_URL: "http://localhost:55421" },
+    { SUPABASE_URL: "http://localhost:25421" },
     { SUPABASE_URL: "https://auth.example.com" },
   ])("accepts %j", (values) => {
     expect(getEnv(source(values))).toEqual({

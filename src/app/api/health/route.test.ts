@@ -8,7 +8,7 @@ const { GET } = await import("./route");
 const env = {
   APP_URL: "http://localhost:3000",
   DATABASE_URL: "postgresql://app_runtime:secret-password@127.0.0.1:5432/db",
-  SUPABASE_URL: "http://127.0.0.1:55421",
+  SUPABASE_URL: "http://127.0.0.1:25421",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
 };
 
