@@ -1,8 +1,11 @@
 import { internalPath } from "@/lib/internal-path";
 
-const WRONG_CREDENTIALS = "E-mail ou senha incorretos";
+const WRONG_CREDENTIALS = "E-mail ou senha não conferem. Tente de novo.";
 const UNAVAILABLE =
   "Não foi possível entrar agora. Tente de novo em alguns minutos.";
+
+/** `isRefused` is when the person can correct what they typed. */
+export type LoginFailure = { error: string; isRefused: boolean };
 
 /**
  * Sends the login and gives where to go, or the message to show. A refusal is
@@ -12,7 +15,7 @@ export async function requestLogin(login: {
   email: unknown;
   password: unknown;
   next: string;
-}): Promise<{ redirectTo: string } | { error: string }> {
+}): Promise<{ redirectTo: string } | LoginFailure> {
   try {
     const response = await fetch("/api/auth/login", {
       method: "POST",
@@ -23,9 +26,9 @@ export async function requestLogin(login: {
       const { redirectTo } = await response.json();
       return { redirectTo: internalPath(redirectTo) };
     }
-    const isWrong = response.status === 400 || response.status === 401;
-    return { error: isWrong ? WRONG_CREDENTIALS : UNAVAILABLE };
+    const isRefused = response.status === 400 || response.status === 401;
+    return { error: isRefused ? WRONG_CREDENTIALS : UNAVAILABLE, isRefused };
   } catch {
-    return { error: UNAVAILABLE };
+    return { error: UNAVAILABLE, isRefused: false };
   }
 }

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
+import { FormError } from "@/components/form-error";
+import { PasswordInput } from "@/components/password-input";
+import { buttonClass, labelClass } from "@/components/styles";
 import { newPasswordSchema } from "@/lib/validation/password";
-import { buttonClass, inputClass } from "../form-parts";
 import { useLinkCode } from "./link-code";
 import { requestNewPassword } from "./request-new-password";
 
@@ -45,12 +47,15 @@ export function NewPasswordForm() {
 
   if (code === null || failure?.needsNewLink) {
     return (
-      <div className="mt-6 space-y-6">
+      <div className="space-y-6">
         <p role="alert">
           {failure?.message ??
             "Abra de novo o link que enviamos por e-mail. Se ele não valer mais, peça outro."}
         </p>
-        <Link href="/recuperar-senha" className={buttonClass}>
+        <Link
+          href="/recuperar-senha"
+          className={`${buttonClass.primary} mt-2 w-full`}
+        >
           Pedir novo link
         </Link>
       </div>
@@ -63,32 +68,29 @@ export function NewPasswordForm() {
       method="post"
       action="/api/auth/nova-senha"
       onSubmit={handleSubmit}
-      className="mt-8 space-y-5"
+      className="space-y-4"
     >
       <div>
-        <label htmlFor="password" className="text-sm font-medium">
+        <label htmlFor="password" className={labelClass}>
           Nova senha
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
-          aria-describedby="password-hint"
-          className={inputClass}
+          aria-invalid={failure ? true : undefined}
+          aria-describedby="password-hint password-error"
         />
-        <p id="password-hint" className="mt-1 text-sm text-neutral-700">
+        <p id="password-hint" className="mt-1.5 text-sm text-muted">
           Pelo menos 12 caracteres.
         </p>
+        <FormError id="password-error">{failure?.message}</FormError>
       </div>
-      <p role="alert" className="text-sm font-medium text-red-700 empty:hidden">
-        {failure?.message}
-      </p>
       <button
         type="submit"
         disabled={!code || isPending}
-        className={buttonClass}
+        className={`${buttonClass.primary} mt-2 w-full`}
       >
         {isPending ? "Salvando..." : "Salvar nova senha"}
       </button>

@@ -14,6 +14,7 @@ import {
   type StoreSettings,
   type StoreSettingsErrors,
 } from "@/lib/validation/store-settings";
+import { buttonClass } from "@/components/styles";
 import { Field, inputProps } from "../field";
 import { saveSettings } from "./actions";
 
@@ -73,7 +74,7 @@ export function SettingsForm({ current }: { current: StoreSettings }) {
         />
       </Field>
 
-      <div role="alert" className="text-sm font-medium text-red-700">
+      <div role="alert" className="text-sm font-semibold text-miss-ink">
         {isPending ? null : hasErrors ? (
           <p>
             {errors.updatedAt ?? "Nada foi salvo. Corrija os campos indicados."}
@@ -88,7 +89,7 @@ export function SettingsForm({ current }: { current: StoreSettings }) {
           </p>
         ) : null}
       </div>
-      <p role="status" className="text-sm font-medium text-green-800">
+      <p role="status" className="text-sm font-semibold text-ok-ink">
         {!isPending && !hasErrors && state?.status === "saved"
           ? "Configurações salvas."
           : null}
@@ -96,7 +97,7 @@ export function SettingsForm({ current }: { current: StoreSettings }) {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-lg bg-neutral-900 px-4 py-3 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-60"
+        className={`${buttonClass.primary} w-full`}
       >
         {isPending ? "Salvando..." : "Salvar"}
       </button>

@@ -18,6 +18,9 @@ const segments: Record<
 > = data.segmentos;
 const fallback = segments[data.padrao]!;
 
+/** For the pages without a store, such as the login. */
+export const DEFAULT_SEGMENT = data.padrao;
+
 /**
  * The words of the interface that change with the segment. A mistake in the code
  * or in the store fails in development and in tests. In production, the default

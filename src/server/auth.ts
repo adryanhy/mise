@@ -82,13 +82,13 @@ export async function requireUser(): Promise<SessionUser> {
 
 /** The store of the signed-in user, or null when access is not granted yet. */
 export const getCurrentStore = cache(
-  async (): Promise<{ name: string } | null> => {
+  async (): Promise<{ name: string; segment: string } | null> => {
     const user = await requireUser();
     try {
       return await withUserStore(user.id, (tx, storeId) =>
         tx.store.findUniqueOrThrow({
           where: { id: storeId },
-          select: { name: true },
+          select: { name: true, segment: true },
         }),
       );
     } catch (error) {

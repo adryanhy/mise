@@ -112,6 +112,22 @@ describe("login", () => {
     expect(cacheControl).toContain("no-store");
   });
 
+  it.each(["/", "/conversas", "/clinica"])(
+    "opens %s only with a store",
+    async (path) => {
+      const withStore = await signedIn(accountA);
+      const { status, html } = await withStore.request(path);
+      expect(status).toBe(200);
+      expect(html).toContain(accountA.storeName);
+      expect(html).toContain('aria-current="page"');
+
+      const withoutStore = await signedIn(accountWithoutStore);
+      const refused = (await withoutStore.request(path)).html;
+      expect(refused).toContain(NO_ACCESS);
+      expect(refused).not.toContain("aria-current");
+    },
+  );
+
   it("ignores a store or a user chosen by the browser", async () => {
     const browser = await signedIn(accountA);
     const { userId } = accountB;

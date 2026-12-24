@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
-import { buttonClass, inputClass, linkClass, useIsReady } from "../form-parts";
-import { requestLogin } from "./request-login";
+import { FormError } from "@/components/form-error";
+import { PasswordInput } from "@/components/password-input";
+import {
+  buttonClass,
+  inputClass,
+  labelClass,
+  linkClass,
+} from "@/components/styles";
+import { useIsReady } from "../use-is-ready";
+import { requestLogin, type LoginFailure } from "./request-login";
 
 export function LoginForm({ next }: { next: string }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoginFailure | null>(null);
   const [isPending, setIsPending] = useState(false);
   const isReady = useIsReady();
 
@@ -28,8 +36,12 @@ export function LoginForm({ next }: { next: string }) {
       return;
     }
     const password = form.elements.namedItem("password");
-    if (password instanceof HTMLInputElement) password.value = "";
-    setError(result.error);
+    if (password instanceof HTMLInputElement) {
+      password.value = "";
+      // The disabled button lost the focus.
+      password.focus();
+    }
+    setError(result);
     setIsPending(false);
   }
 
@@ -39,10 +51,10 @@ export function LoginForm({ next }: { next: string }) {
       method="post"
       action="/api/auth/login"
       onSubmit={handleSubmit}
-      className="mt-8 space-y-5"
+      className="space-y-4"
     >
       <div>
-        <label htmlFor="email" className="text-sm font-medium">
+        <label htmlFor="email" className={labelClass}>
           E-mail
         </label>
         <input
@@ -56,26 +68,24 @@ export function LoginForm({ next }: { next: string }) {
         />
       </div>
       <div>
-        <label htmlFor="password" className="text-sm font-medium">
+        <label htmlFor="password" className={labelClass}>
           Senha
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           maxLength={200}
-          className={inputClass}
+          aria-invalid={error?.isRefused || undefined}
+          aria-describedby="login-error"
         />
+        <FormError id="login-error">{error?.error}</FormError>
       </div>
-      <p role="alert" className="text-sm font-medium text-red-700 empty:hidden">
-        {error}
-      </p>
       <button
         type="submit"
         disabled={!isReady || isPending}
-        className={buttonClass}
+        className={`${buttonClass.primary} mt-2 w-full`}
       >
         {isPending ? "Entrando..." : "Entrar"}
       </button>

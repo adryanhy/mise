@@ -1,1 +1,69 @@
 @import "tailwindcss";
+/* In a layer, so that a utility can change what these rules set. */
+@import "./tokens-vitrine.css" layer(base);
+
+/* The dark theme changes only the variables: no `dark:` classes. */
+@theme inline {
+  --font-sans: var(--font);
+  --font-display: var(--font-display);
+  --text-badge: var(--t-badge);
+  --text-cap: var(--t-cap);
+  --text-sm: var(--t-sm);
+  --text-base: var(--t-body);
+  --text-lg: var(--t-lg);
+  --text-time: var(--t-time);
+  --text-title: var(--t-h2);
+  --text-hero: var(--t-hero);
+  --text-display: var(--t-display);
+  --tracking-display: var(--ls-display);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-field-line: var(--field-line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-bar: var(--bar);
+  --color-bar-ink: var(--bar-ink);
+  --color-bar-active: var(--bar-active);
+  --color-bar-active-ink: var(--bar-active-ink);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-ink: var(--ok-ink);
+  --color-pend-bg: var(--pend-bg);
+  --color-pend-ink: var(--pend-ink);
+  --color-miss-bg: var(--miss-bg);
+  --color-miss-ink: var(--miss-ink);
+  --color-focus-ring: var(--focus-ring);
+  --color-scrim: var(--scrim);
+
+  --radius-input: var(--r-input);
+  --radius-item: var(--r-item);
+  --radius-block: var(--r-block);
+  --radius-bar: var(--r-bar);
+  --shadow-bar: var(--shadow-bar);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: var(--t-body);
+    line-height: var(--lh-text);
+    overflow-wrap: break-word;
+  }
+
+  /* The page behind an open sheet does not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}

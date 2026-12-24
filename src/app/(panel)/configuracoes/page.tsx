@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { titleClass } from "@/components/styles";
 import { getCurrentStore, requireUser } from "@/server/auth";
 import { getStoreSettings } from "@/server/store/settings";
 import { SettingsForm } from "./settings-form";
@@ -12,7 +13,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Configurações da loja</h1>
+      <h1 className={titleClass}>Configurações da loja</h1>
       <SettingsForm current={await getStoreSettings(id)} />
     </>
   );

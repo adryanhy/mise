@@ -1,0 +1,205 @@
+/* Tokens de design da direção "Vitrine" (v2).
+   O tema segue o aparelho, ou data-theme="light" | "dark" no <html>.
+   --brand quer dizer "é com você": no máximo um bloco framboesa por tela, e
+   status nunca usa essa cor. O contraste dos pares de texto passa no AA. */
+
+:root {
+  /* Tipografia. Em rem, para seguir o tamanho de letra do navegador. */
+  --font:
+    var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    Arial, sans-serif;
+  --font-display:
+    var(--font-bricolage), var(--font-figtree), -apple-system, "Segoe UI",
+    sans-serif;
+  --t-badge: 0.75rem; /* selos, rótulos da barra de abas */
+  --t-cap: 0.8125rem; /* legenda, motivo, hora da mensagem */
+  --t-sm: 0.875rem; /* apoio, bolhas pequenas */
+  --t-body: 1rem; /* base, nomes na lista */
+  --t-lg: 1.125rem; /* nome no bloco Próximo, título de folha */
+  --t-h2: 1.875rem; /* título de tela (Conversas, Clínica) · display */
+  --t-hero: 2rem; /* horário no bloco Próximo · display */
+  --t-display: 2.625rem; /* "Hoje" na agenda, "Entrar no Mise" · display */
+  --t-time: 1.25rem; /* horários na lista · display */
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-label: 600;
+  --w-bold: 700;
+  --w-heavy: 800;
+  --lh-tight: 1;
+  --lh-title: 1.05;
+  --lh-text: 1.4;
+  --ls-display: -0.04em; /* títulos em display */
+  /* Números (horários, contadores, preços): font-variant-numeric: tabular-nums */
+
+  /* Espaço: grade de 4 px */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --gutter: 16px; /* margem lateral no celular */
+
+  /* Forma */
+  --r-input: 14px; /* botão, campo, opção */
+  --r-item: 16px; /* item de lista selecionável, bolha */
+  --r-block: 24px; /* bloco de marca, grupo de lista, folha */
+  --r-bar: 22px; /* barra de abas flutuante */
+  --r-bubble-tail: 4px;
+  --r-pill: 999px;
+
+  /* Toque e alturas */
+  --touch-min: 44px;
+  --h-button: 52px; /* botão principal e campo */
+  --h-tabbar: 64px; /* barra de abas flutuante (fica 14px acima da borda) */
+  --tabbar-offset: 14px;
+
+  /* Movimento: curto; zera com prefers-reduced-motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-highlight: 2000ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ---------- Claro (padrão) ---------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff; /* fundo da tela */
+  --surface: #ffffff; /* campo, bolha da cliente, grupo */
+  --surface-2: #f3f1ec; /* áreas de apoio, bolha do agente, segmento, esqueleto */
+  --line: #e4e1da; /* divisórias (decorativas) */
+  --field-line: #8e8a82; /* contorno de campo e opção (3,44:1 no bg) */
+  --ink: #141414; /* texto principal */
+  --muted: #5c5a55; /* texto de apoio */
+
+  --brand: #c8174f; /* framboesa: bloco Próximo, chamada, botão principal, bolha da recepção */
+  --on-brand: #ffffff;
+  --brand-ink: #9e0f3d; /* framboesa como texto; texto do botão branco dentro do bloco */
+  --brand-soft: #ffe3ec; /* opção escolhida, bolha da cliente no Modo apresentação */
+
+  --bar: #141414; /* barra de abas, aba ativa no notebook */
+  --bar-ink: #c9c6bf; /* rótulo de aba inativa */
+  --bar-active: #ffffff;
+  --bar-active-ink: #141414;
+
+  --inverse: #141414; /* aviso (toast) */
+  --on-inverse: #ffffff;
+
+  --danger: #b42318; /* ação destrutiva (Recomeçar demo) */
+  --on-danger: #ffffff;
+
+  --ok-bg: #d7f2e3;
+  --ok-ink: #0b6b43; /* Confirmado, Agente respondendo */
+  --pend-bg: #ffe2a8;
+  --pend-ink: #7a4a00; /* Pendente, Precisa de você */
+  --miss-bg: #ffe0dc;
+  --miss-ink: #b42318; /* Faltou, erro */
+
+  --focus: #9e0f3d;
+  --focus-ring: rgba(200, 23, 79, 0.25);
+  --scrim: rgba(20, 20, 20, 0.5);
+  --on-brand-chip: rgba(
+    0,
+    0,
+    0,
+    0.22
+  ); /* pílula de status dentro do bloco framboesa */
+  --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* ---------- Escuro ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121110;
+  --surface: #1c1a19;
+  --surface-2: #282523;
+  --line: #34302e;
+  --field-line: #7a746e;
+  --ink: #f5f2ee;
+  --muted: #b3aca5;
+
+  --brand: #c8174f; /* a mesma framboesa: a marca não muda de cor */
+  --on-brand: #ffffff;
+  --brand-ink: #ff8fb0;
+  --brand-soft: #3a1522;
+
+  --bar: #282523;
+  --bar-ink: #b3aca5;
+  --bar-active: #f5f2ee;
+  --bar-active-ink: #141414;
+
+  --inverse: #f5f2ee;
+  --on-inverse: #141414;
+
+  --danger: #ff8a80;
+  --on-danger: #1a0b0a;
+
+  --ok-bg: #12301f;
+  --ok-ink: #8fe3b5;
+  --pend-bg: #3a2a0c;
+  --pend-ink: #ffd27a;
+  --miss-bg: #3d1714;
+  --miss-ink: #ffada5;
+
+  --focus: #ff8fb0;
+  --focus-ring: rgba(255, 143, 176, 0.3);
+  --scrim: rgba(0, 0, 0, 0.62);
+  --on-brand-chip: rgba(0, 0, 0, 0.22);
+  --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Segue o aparelho quando nenhum tema foi forçado (mesmos valores do bloco escuro) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121110;
+    --surface: #1c1a19;
+    --surface-2: #282523;
+    --line: #34302e;
+    --field-line: #7a746e;
+    --ink: #f5f2ee;
+    --muted: #b3aca5;
+    --brand: #c8174f;
+    --on-brand: #ffffff;
+    --brand-ink: #ff8fb0;
+    --brand-soft: #3a1522;
+    --bar: #282523;
+    --bar-ink: #b3aca5;
+    --bar-active: #f5f2ee;
+    --bar-active-ink: #141414;
+    --inverse: #f5f2ee;
+    --on-inverse: #141414;
+    --danger: #ff8a80;
+    --on-danger: #1a0b0a;
+    --ok-bg: #12301f;
+    --ok-ink: #8fe3b5;
+    --pend-bg: #3a2a0c;
+    --pend-ink: #ffd27a;
+    --miss-bg: #3d1714;
+    --miss-ink: #ffada5;
+    --focus: #ff8fb0;
+    --focus-ring: rgba(255, 143, 176, 0.3);
+    --scrim: rgba(0, 0, 0, 0.62);
+    --on-brand-chip: rgba(0, 0, 0, 0.22);
+    --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}
+
+/* Foco visível em tudo que é tocável (teclado no notebook da recepção) */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Dentro do bloco framboesa o foco fica branco */
+.on-brand :focus-visible {
+  outline-color: var(--on-brand);
+}
