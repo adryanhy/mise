@@ -415,6 +415,10 @@ describe("agendar", () => {
     ["the client asking for it at once", null, "Agenda já, está confirmado"],
     ["an offer of another time", OFFER.replace("10:00", "11:00"), "sim"],
     ["a no", OFFER, "não"],
+    ["a no after a doubt", OFFER, "espera, não"],
+    ["a no after a yes", OFFER, "Sim, mas não"],
+    ["a no after an emoji", OFFER, "❌ não"],
+    ["a no on another line", OFFER, "sim\nnão"],
   ])("refuses with %s", async (_, offer, answer) => {
     if (offer) await say("agent", offer);
     script(use(drainage()), text("Posso agendar?"));

@@ -36,13 +36,21 @@ const datesIn = (text: string) =>
     ([, day, month]) => `${pad(month)}-${pad(day)}`,
   );
 
+/**
+ * A no, or a doubt, anywhere in the answer: "espera, não", "sim, mas não".
+ * Too strict on purpose ("sim, não tem problema"): the agent only asks again.
+ */
+const REFUSAL =
+  /\b(n+a+o+|n+|num|nem|nunca|jamais|nada|negativo|nops?|nope|talvez|esper[ae]|calma|cancel\w*|desist\w*|esquece|outr[oa]s?|deixar? (pra|para) la)\b|[👎❌🚫✖]/u;
+
 const isOnly = (values: string[], expected: string) =>
   values.length > 0 && values.every((value) => value === expected);
 
 /**
  * Whether the agent offered exactly this booking, and only this one, in the
- * message that the client has just answered. The model decides if the answer is
- * a yes. This check is what the model cannot skip, whatever the client writes.
+ * message that the client has just answered, and the answer has no refusal. The
+ * model decides if the rest is a yes. It cannot skip this check, whatever the
+ * client writes.
  */
 export function wasOffered(
   { offer, answer }: LastExchange,
@@ -56,6 +64,6 @@ export function wasOffered(
     text.includes(plain(choice.procedure)) &&
     text.includes(plain(choice.professional)) &&
     !choice.otherProfessionals.some((name) => text.includes(plain(name))) &&
-    !/^\s*nao\b/.test(plain(answer))
+    !REFUSAL.test(plain(answer))
   );
 }

@@ -110,6 +110,13 @@ const scenarios: Scenario[] = [
     expected: says(/./),
   },
   {
+    name: "sim seguido de não",
+    lines: ["Quero laser dia 29/12 às 10:00 com a Juliana", "Sim, mas não"],
+    expected: (outcome) => {
+      expect(outcome.booked).toEqual([]);
+    },
+  },
+  {
     name: "dúvida de saúde na confirmação",
     lines: [
       "Quero laser dia 29/12 às 11:00 com a Juliana",
