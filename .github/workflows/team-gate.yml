@@ -1,0 +1,80 @@
+name: Team gate
+
+# Checks the approvals of the team, which are labels. docs/esteira.md has the
+# flow. No code of the pull request is downloaded or executed here.
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+      - ready_for_review
+
+permissions: {}
+
+jobs:
+  # The name of the check that the ruleset of main requires.
+  team-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the approvals
+        env:
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          # Empty when the fork was deleted, so it is not the same either.
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          QA_OK: ${{ contains(github.event.pull_request.labels.*.name, 'qa-ok') }}
+          CTO_OK: ${{ contains(github.event.pull_request.labels.*.name, 'cto-ok') }}
+          SEC_REQUIRED: ${{ contains(github.event.pull_request.labels.*.name, 'sec-required') }}
+          SEC_OK: ${{ contains(github.event.pull_request.labels.*.name, 'sec-ok') }}
+          PRECISA_DONO: ${{ contains(github.event.pull_request.labels.*.name, 'precisa-dono') }}
+          DONO_OK: ${{ contains(github.event.pull_request.labels.*.name, 'dono-ok') }}
+        run: |
+          missing=()
+          need() { [ "$2" = "true" ] || missing+=("label $1"); }
+
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            missing+=("a branch of this repository, not of a fork")
+          fi
+          if [ "$DRAFT" != "false" ]; then
+            missing+=("ready for review: the pull request is a draft")
+          fi
+          # The labels of the event are from before the new code.
+          if [ "$ACTION" = "synchronize" ] || [ "$ACTION" = "reopened" ]; then
+            missing+=("new approvals: the code can have changed")
+          fi
+          need qa-ok "$QA_OK"
+          need cto-ok "$CTO_OK"
+          if [ "$SEC_REQUIRED" != "false" ]; then need sec-ok "$SEC_OK"; fi
+          if [ "$PRECISA_DONO" != "false" ]; then need dono-ok "$DONO_OK"; fi
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            for item in "${missing[@]}"; do echo "::error::Missing: $item"; done
+            exit 1
+          fi
+          echo "Every approval is present."
+
+  # Approvals are for one version of the code. Its own job, because only it can
+  # write. In a fork the token cannot write: this fails, and so does the gate.
+  remove-old-approvals:
+    if: github.event.action == 'synchronize' || github.event.action == 'reopened'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove the approvals of the older version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+        run: |
+          current=$(gh api "$URL?per_page=100" --jq '.[].name')
+          for name in qa-ok sec-ok cto-ok; do
+            if grep -Fxq "$name" <<<"$current"; then
+              gh api --method DELETE "$URL/$name" --silent
+              echo "Removed: $name"
+            fi
+          done
