@@ -1,4 +1,5 @@
 import "server-only";
+import { isBusinessDate } from "@/lib/business-date";
 import { dayLabel } from "./dates";
 
 /** What the agent and the client wrote just before an action. */
@@ -179,8 +180,7 @@ function isYesToCancel(answer: string, choice: Choice): boolean {
 /** Whether the message is about exactly this time, and only this one. */
 function isAbout(text: string, choice: Choice): boolean {
   return (
-    isOnly(timesIn(text), choice.time) &&
-    isOnly(datesIn(text), choice.date.slice(5)) &&
+    isAtTime(text, choice) &&
     text.includes(plain(choice.procedure)) &&
     text.includes(plain(choice.professional)) &&
     !choice.otherProfessionals.some((name) => text.includes(plain(name)))
@@ -191,11 +191,68 @@ function isAbout(text: string, choice: Choice): boolean {
 export const claimsAnswer = (text: string): boolean =>
   /\b(?:confirm|cancel|desmarc)(?:ad[oa]s?|ei|amos)\b/.test(plain(text));
 
+// Some words of a text that says that something happened to the schedule.
+const BOOKED =
+  /\b(?:agend|marc|reserv|confirm)(?:ad[oa]s?|ei|amos)\b|\bmarquei\b|\bgaranti(?:d[oa]s?|mos)?\b/g;
+const CANCELLED =
+  /\b(?:cancel|desmarc|remarc)(?:ad[oa]s?|ei|amos)\b|\b(?:des|re)marquei\b/g;
+/** Before the word, in the same clause, these make it something else. */
+const NOT_A_CLAIM =
+  /\b(?:(?:nao|nada|nenhum[a]?(?: \w+)?|nem)(?: \w+){0,2}|(?:posso|podemos|quer|queria|gostaria|deseja|prefere|vamos)\b[^\n]*|(?:ser|estiver|for|depois de|apos|antes de|com hora|hora|com horario)) $/;
+
+/**
+ * What the text says that was done: "Agendado!", "seu horário foi cancelado". A
+ * question, an offer and "nada foi agendado" say nothing. It only finds the usual
+ * words, so a mistake here must be harmless: see `settleBooking`.
+ */
+export function claimsChange(text: string): "booked" | "cancelled" | null {
+  const clauses = plain(text)
+    .split(/(?<=[.!?,;:\n])/)
+    .filter((clause) => !clause.endsWith("?"));
+  const has = (pattern: RegExp) =>
+    clauses.some((clause) =>
+      [...clause.matchAll(pattern)].some(
+        ({ index }) => !NOT_A_CLAIM.test(clause.slice(0, index)),
+      ),
+    );
+  if (has(CANCELLED)) return "cancelled";
+  return has(BOOKED) ? "booked" : null;
+}
+
+/** Whether every date and time of the text, at least one of each, is this one. */
+export const isAtTime = (
+  text: string,
+  { date, time }: Pick<Choice, "date" | "time">,
+): boolean =>
+  isOnly(timesIn(plain(text)), time) && isOnly(datesIn(text), date.slice(5));
+
+/** The only day and time of the text, on `today` or after it. */
+export function offeredTime(
+  text: string,
+  today: string,
+): Pick<Choice, "date" | "time"> | null {
+  const [time] = timesIn(plain(text));
+  const [day] = datesIn(text);
+  if (!time || !day) return null;
+  const year = Number(today.slice(0, 4));
+  const date = [`${year}-${day}`, `${year + 1}-${day}`].find(
+    (value) => isBusinessDate(value) && value >= today,
+  );
+  return date && isAtTime(text, { date, time }) ? { date, time } : null;
+}
+
 /** What "Posso confirmar ...?" and "Posso cancelar ...?" ask for. */
 const askedFor = (text: string) =>
   [...text.matchAll(/\bposso (agendar|confirmar|cancelar)\b/g)].map(
     ([, action]) => action!,
   );
+
+/** The question "Posso agendar ...?" of the text, as the agent wrote it. */
+export const bookingQuestion = (text: string): string | null =>
+  /\bposso agendar [^?\n]+\?/i.exec(text)?.[0] ?? null;
+
+export const asksToBook = (text: string): boolean =>
+  isOnly(askedFor(plain(text)), "agendar");
 
 /**
  * Whether the agent offered exactly this booking, and only this one, in the

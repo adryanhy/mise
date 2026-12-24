@@ -84,7 +84,8 @@ async function stateOf(storeId: string) {
   }
   const plain = (row: object) =>
     JSON.stringify({ ...row, id: null, updatedAt: null }, (key, value) => {
-      const isWriteTime = key === "createdAt" && "startsAt" in row;
+      const isWriteTime =
+        key === "createdAt" && ("startsAt" in row || "phone" in row);
       if (isWriteTime) return null;
       return names.get(value as string) ?? (value as unknown);
     });
@@ -331,6 +332,11 @@ describe("a store that is not a demo, straight in the database", () => {
     await admin.store.update({
       where: { id: storeB.id },
       data: { isDemo: false },
+    });
+    // The reception can undo what is newer than 10 seconds.
+    await admin.client.updateMany({
+      where: { storeId: storeB.id },
+      data: { createdAt: NOW },
     });
   });
 

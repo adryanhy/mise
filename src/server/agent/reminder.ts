@@ -1,11 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import { businessNow } from "@/lib/business-date";
+import { ACTIVE_STATUSES } from "@/server/schedule/slots";
 import { lockStore } from "@/server/store/lock";
 import { withUserStore, type Tx } from "@/server/with-store";
 import type { Choice } from "./confirmation";
 import { describeBooking } from "./dates";
 import { addMessage } from "./messages";
+
+export type Booked = { date: string; time: string; summary: string };
 
 /** The appointment that waits for an answer of the client. */
 export type Reminder = Choice & { appointmentId: string; summary: string };
@@ -118,31 +121,46 @@ export async function findReminder(
   };
 }
 
+/** What the client already has in the schedule, the next one first. */
+export async function listBooked(
+  tx: Tx,
+  storeId: string,
+  clientId: string,
+  now: Date,
+): Promise<Booked[]> {
+  const rows = await tx.appointment.findMany({
+    where: {
+      storeId,
+      clientId,
+      status: { in: [...ACTIVE_STATUSES] },
+      startsAt: { gt: now },
+    },
+    select,
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+    take: 5,
+  });
+  return rows.map(({ startsAt, offer }) =>
+    describe(startsAt, offer.procedure.name, offer.professional.name),
+  );
+}
+
 /**
  * Saves the answer of the client to `reminder`. False when it does not wait for
- * one any more, or when the reception took the conversation in the meantime.
+ * one any more. The transaction already has the lock of the store.
  */
 export async function answerReminder(
-  userId: string,
-  conversationId: string,
+  tx: Tx,
+  storeId: string,
+  clientId: string,
   { appointmentId }: Reminder,
   status: "confirmed" | "cancelled",
   now: Date,
 ): Promise<boolean> {
-  return withUserStore(userId, async (tx, storeId) => {
-    await lockStore(tx, storeId);
-    const conversation = await tx.conversation.findFirst({
-      where: { id: conversationId, storeId, state: "agent" },
-      select: { clientId: true },
-    });
-    if (!conversation) return false;
-    const { clientId } = conversation;
-    const current = await findReminder(tx, storeId, clientId, now);
-    if (current?.appointmentId !== appointmentId) return false;
-    await tx.appointment.update({
-      where: { id: appointmentId },
-      data: { status },
-    });
-    return true;
+  const current = await findReminder(tx, storeId, clientId, now);
+  if (current?.appointmentId !== appointmentId) return false;
+  await tx.appointment.update({
+    where: { id: appointmentId },
+    data: { status },
   });
+  return true;
 }

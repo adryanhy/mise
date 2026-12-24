@@ -158,7 +158,7 @@ describe("app_runtime role", () => {
           "client_id created_at ends_at package_label procedure_id professional_id reminder_sent_at source starts_at status store_id updated_at",
         ],
         ["appointment", "UPDATE", "reminder_sent_at status updated_at"],
-        ["client", "INSERT", "name phone store_id"],
+        ["client", "INSERT", "created_at name phone store_id"],
         [
           "conversation",
           "INSERT",
@@ -167,7 +167,7 @@ describe("app_runtime role", () => {
         [
           "conversation",
           "UPDATE",
-          "agent_busy_since handoff_reason last_message_at state",
+          "agent_busy_since handed_back_at handoff_reason last_message_at state",
         ],
         [
           "message",
@@ -194,7 +194,7 @@ describe("app_runtime role", () => {
         [
           "store",
           "UPDATE",
-          "address_district address_line address_reference name phone schedule_updated_at updated_at",
+          "address_district address_line address_reference agent_answers agent_day name phone schedule_updated_at updated_at",
         ],
         ["store_weekday", "INSERT", "closes_at opens_at store_id weekday"],
         ["store_weekday", "UPDATE", "closes_at opens_at"],

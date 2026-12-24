@@ -9,6 +9,8 @@ export async function addMessage(
     storeId: string;
     conversationId: string;
     author: MessageAuthor;
+    /** Only of the reception. */
+    authorName?: string;
     body: string;
   },
   at: Date,

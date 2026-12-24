@@ -26,6 +26,7 @@ A publicação pelo Git fica desligada em `vercel.json`. Não use o botão "Impo
 | Vercel, projeto `mise`, Production | `DEMO_MODE`                | Variável           | Opcional. `true` libera o "Recomeçar demo", que apaga os dados da loja. Só vale para a loja marcada em "Ligar a demonstração". Com outro valor além de `true` e `false`, o site publica, mas responde com erro |
 | Vercel, projeto `mise`, Production | `ANTHROPIC_API_KEY`        | Variável Sensitive | Opcional. Chave da API da Anthropic. Sem ela, o site funciona e toda conversa vai para a recepção                                                                                                              |
 | Vercel, projeto `mise`, Production | `AI_MODEL`                 | Variável           | Opcional. Modelo do atendente. Sem ela, `claude-haiku-5-5`                                                                                                                                                     |
+| Vercel, projeto `mise`, Production | `AGENT_DAILY_LIMIT`        | Variável           | Opcional. Respostas do atendente por loja, por dia. Sem ela, 200. Com um valor que não é número, o site publica, mas responde com erro                                                                         |
 
 - `DATABASE_MIGRATION_URL` existe só no GitHub. Nunca vai para a Vercel.
 - A aplicação conecta só como `app_runtime`.

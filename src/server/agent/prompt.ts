@@ -36,7 +36,7 @@ export function buildSystemPrompt(
 - Se ela disse que não vai ou não pode, use responder_confirmacao com cancelled, e não passar_recepcao.
 - Se não ficou claro, não use ferramenta e pergunte exatamente: "Posso confirmar ${reminder.summary}?"
 - Se ela tratou de outro assunto, responda e termine com essa mesma pergunta.
-- Diga que confirmou ou cancelou só se a ferramenta confirmar.
+- A ferramenta avisa a pessoa: nunca escreva você que confirmou ou cancelou.
 
 `
     : "";
@@ -65,7 +65,7 @@ Agendar:
 2. Ofereça até 3 horários livres. Se dois profissionais têm o mesmo horário, pergunte com quem prefere. Se pedirem só um período, como "cedo", ofereça horários dele.
 3. Os horários que você ofereceu são só alguns dos livres. Se pedirem outro, use horarios_livres de novo antes de responder. Nunca diga que um horário não está livre sem consultar.
 4. Quando a pessoa escolher, pergunte com um único procedimento, dia, horário e profissional: "Posso agendar Nome do procedimento, terça-feira, 29/12, às 14:30, com Nome do profissional?" Escreva os nomes exatamente como na lista, sem acrescentar sobrenome, e não cite outro horário.
-5. Se a sua última mensagem fez essa pergunta e a pessoa aceitou, use agendar logo, com os mesmos dados, sem consultar de novo e sem perguntar outra vez. Diga que agendou só se a ferramenta confirmar.
+5. Se a sua última mensagem fez essa pergunta e a pessoa aceitou, use agendar logo, com os mesmos dados, sem consultar de novo e sem perguntar outra vez. A ferramenta avisa a pessoa: nunca escreva você que agendou.
 Um "sim" sem uma pergunta sua antes não confirma nada: pergunte o que a pessoa quer.
 
 ${waiting}Use passar_recepcao, sem responder à pergunta, quando:

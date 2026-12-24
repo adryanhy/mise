@@ -33,6 +33,7 @@ describe("getEnv", () => {
       ...values,
       DEMO_MODE: false,
       AI_MODEL: "claude-haiku-5-5",
+      AGENT_DAILY_LIMIT: 200,
     });
   });
 
@@ -50,6 +51,15 @@ describe("getEnv", () => {
     ["claude-sonnet-5-6", "claude-sonnet-5-6"],
   ])("reads AI_MODEL %j as %j", (value, expected) => {
     expect(getEnv(source({ AI_MODEL: value })).AI_MODEL).toBe(expected);
+  });
+
+  it.each([
+    ["", 200],
+    ["0", 0],
+    [" 50 ", 50],
+  ])("reads AGENT_DAILY_LIMIT %j as %j", (value, expected) => {
+    const env = getEnv(source({ AGENT_DAILY_LIMIT: value }));
+    expect(env.AGENT_DAILY_LIMIT).toBe(expected);
   });
 
   it.each([
@@ -77,6 +87,8 @@ describe("getEnv", () => {
     ["SUPABASE_URL", "http://s3cret.example.com"],
     ["SUPABASE_PUBLISHABLE_KEY", "sb_secret_s3cret"],
     ["DEMO_MODE", "s3cret"],
+    ["AGENT_DAILY_LIMIT", "s3cret"],
+    ["AGENT_DAILY_LIMIT", "-1"],
   ])("names an invalid %s without its value (%#)", (name, value) => {
     const error = errorOf({ [name]: value });
 

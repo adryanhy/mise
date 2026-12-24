@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { claimsAnswer, wasAnswered, wasOffered } from "./confirmation";
+import {
+  asksToBook,
+  bookingQuestion,
+  claimsAnswer,
+  claimsChange,
+  isAtTime,
+  offeredTime,
+  wasAnswered,
+  wasOffered,
+} from "./confirmation";
 
 const choice = {
   procedure: "Peeling químico",
@@ -213,5 +222,87 @@ describe("wasAnswered", () => {
     for (const offer of [CONFIRM, CANCEL]) {
       expect(wasOffered({ offer, answer: "sim" }, choice)).toBe(false);
     }
+  });
+});
+
+describe("claimsChange", () => {
+  it.each([
+    "Agendado!",
+    "Prontinho, seu horário está agendado para 29/12.",
+    "Sua drenagem foi marcada.",
+    "Agendei para você 😊",
+    "Marquei às 14:00.",
+    "RESERVADO",
+    "Posso ajudar em algo mais? Seu horário está confirmado.",
+    "Não se preocupe, já está agendado.",
+    "Seu horário está garantido!",
+    "Garanti sua vaga às 14:00.",
+  ])("finds a booking in %j", (text) => {
+    expect(claimsChange(text)).toBe("booked");
+  });
+
+  it.each([
+    "Seu horário foi cancelado.",
+    "Cancelei para você.",
+    "Desmarcado!",
+    "Remarquei para as 15:00.",
+    "Cancelado. O novo está agendado.",
+  ])("finds a cancellation in %j", (text) => {
+    expect(claimsChange(text)).toBe("cancelled");
+  });
+
+  it.each([
+    OFFER,
+    "Olá! Como posso ajudar?",
+    "Quer deixar agendado?",
+    "Nada foi agendado ainda.",
+    "Ainda não agendei. " + OFFER,
+    "Você não tem nenhum horário marcado.",
+    "Quando estiver agendado, você recebe um lembrete.",
+    "Para agendar, preciso do dia e do horário.",
+    "Atendemos com hora marcada.",
+    "Ainda não está garantido.",
+  ])("finds nothing in %j", (text) => {
+    expect(claimsChange(text)).toBeNull();
+  });
+});
+
+describe("the offer that the client accepted", () => {
+  const TODAY = "2026-12-22";
+
+  it("has one day and one time", () => {
+    expect(offeredTime(OFFER, TODAY)).toEqual({
+      date: "2026-12-29",
+      time: "14:00",
+    });
+    // In January, of the next year.
+    expect(offeredTime(OFFER.replace("29/12", "05/01"), TODAY)?.date).toBe(
+      "2027-01-05",
+    );
+  });
+
+  it.each([
+    "Posso agendar Drenagem com Juliana?",
+    OFFER.replace("às 14:00", ""),
+    OFFER.replace("29/12, ", ""),
+    OFFER.replace("14:00", "14:00 ou 15:00"),
+    OFFER.replace("29/12", "29/12 ou 30/12"),
+    OFFER.replace("29/12", "31/02"),
+  ])("has no time in %j", (text) => {
+    expect(offeredTime(text, TODAY)).toBeNull();
+  });
+
+  it("is about the same day and time", () => {
+    expect(isAtTime("Dia 29/12, 14h", choice)).toBe(true);
+    expect(isAtTime("Dia 30/12, 14h", choice)).toBe(false);
+    expect(isAtTime("Às 14h", choice)).toBe(false);
+  });
+
+  it("is only the question of the booking", () => {
+    expect(bookingQuestion(`Tenho sim! ${OFFER} Fico no aguardo.`)).toBe(OFFER);
+    expect(bookingQuestion("Posso ajudar?")).toBeNull();
+    expect(asksToBook(OFFER)).toBe(true);
+    expect(asksToBook(OFFER.replace("agendar", "confirmar"))).toBe(false);
+    expect(asksToBook("Olá!")).toBe(false);
   });
 });
