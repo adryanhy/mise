@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayOf, evaluateSlot, type Schedule } from "./availability";
+import { dayOf, evaluateSlot, startTimes, type Schedule } from "./availability";
 
 // 2026-12-14 is a Monday.
 const MONDAY = "2026-12-14";
@@ -80,12 +80,12 @@ describe("evaluateSlot", () => {
   });
 
   it("turns at midnight", () => {
-    const midnight = { date: "2027-01-01", time: "00:00" };
+    const midnight = { date: "2026-12-01", time: "00:00" };
 
-    expect(evaluateSlot(schedule, midnight, "2027-01-01", "09:00")).toEqual({
+    expect(evaluateSlot(schedule, midnight, "2026-12-01", "09:00")).toEqual({
       ok: true,
     });
-    expect(evaluateSlot(schedule, midnight, "2026-12-31", "23:00")).toEqual({
+    expect(evaluateSlot(schedule, midnight, "2026-11-30", "23:00")).toEqual({
       ok: false,
       reason: "PAST",
     });
@@ -96,5 +96,26 @@ describe("dayOf", () => {
   it("gives the hours of the weekday, or null when it is closed", () => {
     expect(dayOf(schedule, TUESDAY)).toEqual({ from: "09:00", to: "18:00" });
     expect(dayOf(withTuesday(closed), TUESDAY)).toBeNull();
+  });
+
+  it("is closed on a national holiday, even with hours", () => {
+    // A Friday.
+    expect(dayOf(schedule, "2026-12-25")).toBeNull();
+    expect(evaluateSlot(schedule, now, "2026-12-25", "10:00")).toEqual({
+      ok: false,
+      reason: "CLOSED",
+    });
+  });
+});
+
+describe("startTimes", () => {
+  it.each([
+    ["ends at the closing", "17:00", "19:00", 60, 30, "17:00 17:30 18:00"],
+    ["the step is longer", "09:00", "11:00", 30, 60, "09:00 10:00"],
+    ["the opening is not on the hour", "09:15", "10:15", 30, 30, "09:15 09:45"],
+    ["it takes the whole day", "09:00", "10:00", 60, 30, "09:00"],
+    ["it does not fit", "09:00", "10:00", 70, 30, ""],
+  ])("when %s", (_case, from, to, duration, step, expected) => {
+    expect(startTimes({ from, to }, duration, step).join(" ")).toBe(expected);
   });
 });

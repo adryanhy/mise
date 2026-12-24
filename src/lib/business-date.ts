@@ -47,6 +47,22 @@ export function businessNow(now: Date): { date: string; time: string } {
   };
 }
 
+/** The instant when it is `date` and `time` in São Paulo. */
+export function businessInstant(date: string, time: string): Date {
+  if (!isBusinessTime(time)) throw new RangeError("Invalid business time");
+  const wall = toDbDate(date).getTime() + minutesOf(time) * 60_000;
+  // What the clock in São Paulo shows at that instant in UTC gives the offset.
+  const shown = businessNow(new Date(wall));
+  const offset =
+    toDbDate(shown.date).getTime() + minutesOf(shown.time) * 60_000 - wall;
+  return new Date(wall - offset);
+}
+
+/** Minutes since midnight of a time as `HH:MM`. */
+export function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
 /** Calendar days after `date`, or before it when `days` is negative. */
 export function addDays(date: string, days: number): string {
   const time = toDbDate(date).getTime() + days * 86_400_000;

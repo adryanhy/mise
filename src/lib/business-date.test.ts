@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  businessInstant,
   businessNow,
   fromDbDate,
   fromDbTime,
@@ -120,5 +121,21 @@ describe("database values", () => {
   it("refuses invalid values", () => {
     expect(() => toDbDate("2027-02-29")).toThrow(RangeError);
     expect(() => toDbTime("24:00")).toThrow(RangeError);
+  });
+});
+
+describe("businessInstant", () => {
+  it.each([
+    ["2026-12-14", "00:00", "2026-12-14T03:00:00.000Z"],
+    ["2026-12-14", "23:59", "2026-12-15T02:59:00.000Z"],
+    // Daylight saving time, which ended in 2019.
+    ["2018-12-14", "10:00", "2018-12-14T12:00:00.000Z"],
+  ])("finds %s %s in São Paulo", (date, time, expected) => {
+    expect(businessInstant(date, time).toISOString()).toBe(expected);
+  });
+
+  it("refuses invalid values", () => {
+    expect(() => businessInstant("2027-02-29", "10:00")).toThrow(RangeError);
+    expect(() => businessInstant("2026-12-14", "24:00")).toThrow(RangeError);
   });
 });

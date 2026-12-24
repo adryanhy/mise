@@ -1,9 +1,10 @@
-import { weekdayOf } from "@/lib/business-date";
+import { minutesOf, weekdayOf } from "@/lib/business-date";
+import { isHoliday } from "@/lib/holidays";
 
 export type Unavailable =
   /** The date, or the time on the same day, has passed. */
   | "PAST"
-  /** Without hours. */
+  /** Without hours, or a national holiday. */
   | "CLOSED"
   /** The time is not between the opening and the closing, both included. */
   | "OUTSIDE_HOURS";
@@ -21,9 +22,28 @@ export type Schedule = ReadonlyMap<
 
 /** The hours of a date, or null when it is closed. */
 export function dayOf(schedule: Schedule, date: string): Hours | null {
+  if (isHoliday(date)) return null;
   const day = schedule.get(weekdayOf(date));
   if (!day?.opensAt || !day.closesAt) return null;
   return { from: day.opensAt, to: day.closesAt };
+}
+
+/**
+ * The times when something of `durationMin` can start: every `stepMin` from the
+ * opening, as long as it ends by the closing.
+ */
+export function startTimes(
+  { from, to }: Hours,
+  durationMin: number,
+  stepMin: number,
+): string[] {
+  const times: string[] = [];
+  const last = minutesOf(to) - durationMin;
+  for (let start = minutesOf(from); start <= last; start += stepMin) {
+    const hour = String(Math.floor(start / 60)).padStart(2, "0");
+    times.push(`${hour}:${String(start % 60).padStart(2, "0")}`);
+  }
+  return times;
 }
 
 /** Pure, so that every rule is tested without a database. */
