@@ -18,8 +18,8 @@ try {
   for (const { id, name, userId } of stores) {
     await admin.store.upsert({
       where: { id },
-      create: { id, name, members: { create: { userId } } },
-      update: {},
+      create: { id, name, isDemo: true, members: { create: { userId } } },
+      update: { isDemo: true },
     });
   }
   console.log(`${stores.length} example stores ready`);

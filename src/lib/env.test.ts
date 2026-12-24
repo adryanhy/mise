@@ -28,7 +28,19 @@ describe("getEnv", () => {
     { SUPABASE_URL: "http://localhost:55421" },
     { SUPABASE_URL: "https://auth.example.com" },
   ])("accepts %j", (values) => {
-    expect(getEnv(source(values))).toEqual({ ...valid, ...values });
+    expect(getEnv(source(values))).toEqual({
+      ...valid,
+      ...values,
+      DEMO_MODE: false,
+    });
+  });
+
+  it.each([
+    [undefined, false],
+    ["false", false],
+    ["true", true],
+  ])("reads DEMO_MODE %j as %j", (value, expected) => {
+    expect(getEnv(source({ DEMO_MODE: value })).DEMO_MODE).toBe(expected);
   });
 
   it.each(Object.keys(valid))("names a missing %s", (name) => {
@@ -47,6 +59,7 @@ describe("getEnv", () => {
     ["SUPABASE_URL", "ftp://s3cret.example.com"],
     ["SUPABASE_URL", "http://s3cret.example.com"],
     ["SUPABASE_PUBLISHABLE_KEY", "sb_secret_s3cret"],
+    ["DEMO_MODE", "s3cret"],
   ])("names an invalid %s without its value (%#)", (name, value) => {
     const error = errorOf({ [name]: value });
 

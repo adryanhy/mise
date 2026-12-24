@@ -120,6 +120,17 @@ describe("app_runtime role", () => {
     `;
 
     const grantee = "app_runtime";
+    // The demo reset deletes these, in the own store.
+    const deletes = [
+      "appointment",
+      "client",
+      "conversation",
+      "message",
+      "package",
+      "procedure",
+      "procedure_professional",
+      "professional",
+    ];
     expect(tables).toEqual(
       [
         "appointment",
@@ -133,7 +144,11 @@ describe("app_runtime role", () => {
         "store",
         "store_member",
         "store_weekday",
-      ].map((table) => ({ table, grantee, privilege: "SELECT" })),
+      ].flatMap((table) =>
+        [...(deletes.includes(table) ? ["DELETE"] : []), "SELECT"].map(
+          (privilege) => ({ table, grantee, privilege }),
+        ),
+      ),
     );
     expect(columns).toEqual(
       [
@@ -159,8 +174,28 @@ describe("app_runtime role", () => {
           "INSERT",
           "author author_name body conversation_id created_at store_id",
         ],
+        [
+          "package",
+          "INSERT",
+          "name price_cents procedure_id sessions_total store_id",
+        ],
+        [
+          "procedure",
+          "INSERT",
+          "active duration_min name price_cents store_id",
+        ],
         ["procedure", "UPDATE", "price_cents"],
-        ["store", "UPDATE", "name schedule_updated_at updated_at"],
+        [
+          "procedure_professional",
+          "INSERT",
+          "procedure_id professional_id store_id",
+        ],
+        ["professional", "INSERT", "active name role_label store_id"],
+        [
+          "store",
+          "UPDATE",
+          "address_district address_line address_reference name phone schedule_updated_at updated_at",
+        ],
         ["store_weekday", "INSERT", "closes_at opens_at store_id weekday"],
         ["store_weekday", "UPDATE", "closes_at opens_at"],
       ].map(([table, privilege, names]) => ({

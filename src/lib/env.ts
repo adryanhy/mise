@@ -16,6 +16,11 @@ const envSchema = z.object({
   SUPABASE_URL: siteUrl,
   // The prefix refuses an administrative key, which must never reach the app.
   SUPABASE_PUBLISHABLE_KEY: z.string().startsWith("sb_publishable_"),
+  // Lets any user replace the data of their own store with the example.
+  DEMO_MODE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export type Env = z.infer<typeof envSchema>;

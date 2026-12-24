@@ -63,7 +63,9 @@ beforeAll(async () => {
   admin = createLocalAdminClient();
   for (const { id, userId, name } of [storeA, storeB]) {
     await admin.store.create({
-      data: { id, name, members: { create: { userId } } },
+      // The catalog can only be created and deleted in a demo store. The tests
+      // of a normal store are in demo.test.ts.
+      data: { id, name, isDemo: true, members: { create: { userId } } },
     });
   }
 });
@@ -249,6 +251,49 @@ describe("isolation of the clinic tables", () => {
           },
         }),
     ],
+    [
+      "professional",
+      (tx) =>
+        tx.professional.create({
+          data: { storeId: storeB.id, name: "X", roleLabel: "X" },
+        }),
+    ],
+    [
+      "procedure",
+      (tx) =>
+        tx.procedure.create({
+          data: {
+            storeId: storeB.id,
+            name: "X",
+            durationMin: 30,
+            priceCents: 0,
+          },
+        }),
+    ],
+    [
+      "package",
+      (tx) =>
+        tx.package.create({
+          data: {
+            storeId: storeB.id,
+            procedureId: storeB.procedure,
+            name: "X",
+            sessionsTotal: 1,
+            priceCents: 0,
+          },
+        }),
+    ],
+    [
+      "pair of procedure and professional",
+      (tx) =>
+        tx.procedureProfessional.create({
+          data: {
+            storeId: storeB.id,
+            procedureId: storeB.procedure,
+            professionalId: storeB.professional,
+          },
+        }),
+    ],
   ])("cannot create a %s in the other store", async (_table, create) => {
     const before = await snapshotB();
 
@@ -299,14 +344,64 @@ describe("isolation of the clinic tables", () => {
           },
         }),
     ],
+    [
+      "a package",
+      "procedure",
+      (tx) =>
+        tx.package.create({
+          data: {
+            storeId: storeA.id,
+            procedureId: storeB.procedure,
+            name: "X",
+            sessionsTotal: 1,
+            priceCents: 0,
+          },
+        }),
+    ],
+    [
+      "a procedure",
+      "professional",
+      (tx) =>
+        tx.procedureProfessional.create({
+          data: {
+            storeId: storeA.id,
+            procedureId: storeA.procedure,
+            professionalId: storeB.professional,
+          },
+        }),
+    ],
   ])("cannot link %s to a %s of the other store", async (_a, _b, create) => {
     await expect(asA(create)).rejects.toMatchObject({ code: "P2003" });
   });
 
+  it("deletes only the own rows", async () => {
+    const before = await snapshotB();
+
+    // Without any filter, from the children to the parents.
+    await asA(async (tx) => {
+      expect(await tx.message.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.conversation.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.appointment.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.client.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.package.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.procedureProfessional.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.procedure.deleteMany()).toEqual({ count: 1 });
+      expect(await tx.professional.deleteMany()).toEqual({ count: 1 });
+    });
+
+    expect(await snapshotB()).toEqual(before);
+  });
+
+  it("deletes nothing without a store", async () => {
+    const before = await snapshotB();
+
+    expect(await getDb().$transaction((tx) => tx.message.deleteMany())).toEqual(
+      { count: 0 },
+    );
+    expect(await snapshotB()).toEqual(before);
+  });
+
   it.each<[string, (tx: Tx) => Promise<unknown>]>([
-    ["delete messages", (tx) => tx.message.deleteMany()],
-    ["delete appointments", (tx) => tx.appointment.deleteMany()],
-    ["delete clients", (tx) => tx.client.deleteMany()],
     [
       "change a message",
       (tx) => tx.message.updateMany({ data: { body: "Outro" } }),
@@ -320,12 +415,36 @@ describe("isolation of the clinic tables", () => {
       (tx) => tx.conversation.updateMany({ data: { clientId: storeB.client } }),
     ],
     [
-      "create a professional",
-      (tx) =>
-        tx.professional.create({
-          data: { storeId: storeA.id, name: "X", roleLabel: "X" },
-        }),
+      "move an appointment to another client",
+      (tx) => tx.appointment.updateMany({ data: { clientId: storeB.client } }),
     ],
+    [
+      "move an appointment to the past",
+      (tx) => tx.appointment.updateMany({ data: { startsAt: at("08:00") } }),
+    ],
+    [
+      "change the date of a message",
+      (tx) => tx.message.updateMany({ data: { createdAt: at("08:00") } }),
+    ],
+    [
+      "change the name of a procedure",
+      (tx) => tx.procedure.updateMany({ data: { name: "Outro" } }),
+    ],
+    [
+      "change a package",
+      (tx) => tx.package.updateMany({ data: { priceCents: 1 } }),
+    ],
+    [
+      "change a professional",
+      (tx) => tx.professional.updateMany({ data: { name: "Outro" } }),
+    ],
+    [
+      "change a client",
+      (tx) => tx.client.updateMany({ data: { name: "Outro" } }),
+    ],
+    ["delete the hours", (tx) => tx.storeWeekday.deleteMany()],
+    ["delete a member", (tx) => tx.storeMember.deleteMany()],
+    ["delete the store", (tx) => tx.store.deleteMany()],
     [
       "change the segment",
       (tx) => tx.store.updateMany({ data: { segment: "vet" } }),

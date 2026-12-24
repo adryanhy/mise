@@ -122,10 +122,19 @@ O build não precisa de banco nem de segredos.
 - A loja (`store`) é a clínica. Profissionais, procedimentos, pacotes, clientes, atendimentos, conversas e mensagens têm a loja em todas as chaves: uma linha nunca aponta para outra loja.
 - O banco recusa dois atendimentos ativos (`pending` ou `confirmed`) do mesmo profissional no mesmo horário, atendimento que atravessa a meia-noite de `America/Sao_Paulo` e profissional que não faz o procedimento. Procedimento sem profissional não pode ser agendado.
 - A trava de horário usa a extensão `btree_gist` do PostgreSQL, criada pela migração no schema `extensions`.
-- A aplicação lê tudo da própria loja, mas só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Ela não apaga nada.
+- A aplicação lê tudo da própria loja. No dia a dia, só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Criar o catálogo e apagar ficam para o "Recomeçar demo".
+- Só os dados de exemplo têm datas passadas. O resto do código usa o relógio do servidor: `book` recusa horário que passou, e nenhuma data de criação vem do navegador ou da IA. O banco não confere isso, porque o mesmo papel grava os exemplos.
 - As leituras ficam em `src/server/clinic/catalog.ts` e só devolvem o que está ativo.
 - `src/server/schedule/slots.ts` calcula os horários livres por procedimento e profissional, os próximos dias com vaga e os dias em que a clínica abre.
 - `src/server/schedule/book.ts` grava o atendimento e muda o status. Ele confere de novo o horário com a trava da loja: de duas marcações ao mesmo tempo, uma recebe `SLOT_TAKEN`. Só aceita horários que `freeSlots` oferece.
+
+## Recomeçar demo
+
+- A ação `resetDemo`, em `src/app/(panel)/demo-actions.ts`, apaga os dados da loja do usuário e recria o exemplo de `src/server/demo/seed-estetica.ts`, numa transação só: se algo falhar, nada muda. A loja e o acesso do usuário continuam.
+- Só funciona com `DEMO_MODE="true"` e numa loja marcada com `store.is_demo`. Sem um dos dois, responde `DISABLED` e não apaga nada.
+- O banco também confere: sem `is_demo`, a aplicação não apaga nada nem cria catálogo, mesmo com `DEMO_MODE` ligado. A aplicação não consegue mudar essa marca. `npm run db:seed` marca as lojas de exemplo locais; em produção, o passo manual está em [docs/deploy.md](docs/deploy.md#ligar-a-demonstração).
+- Nunca marque uma loja com dado real de clientes: qualquer usuário dela pode apagar tudo.
+- A agenda é relativa a hoje. Em dia fechado, os exemplos de hoje vão para o próximo dia aberto. Uma falta só existe num horário que passou: antes das 9h e em dia fechado, ela vai para o último dia aberto.
 
 ## Textos por segmento
 
@@ -134,13 +143,14 @@ O build não precisa de banco nem de segredos.
 
 ## Variáveis de ambiente
 
-| Nome                       | Uso                                                           |
-| -------------------------- | ------------------------------------------------------------- |
-| `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`               |
-| `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                  |
-| `APP_URL`                  | Endereço público do site. O login só aceita envios dele       |
-| `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local    |
-| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa |
+| Nome                       | Uso                                                              |
+| -------------------------- | ---------------------------------------------------------------- |
+| `DATABASE_URL`             | Conexão da aplicação, com o papel `app_runtime`                  |
+| `DATABASE_MIGRATION_URL`   | Conexão das migrações. A aplicação nunca usa                     |
+| `APP_URL`                  | Endereço público do site. O login só aceita envios dele          |
+| `SUPABASE_URL`             | Endereço do Supabase Auth. Sem HTTPS, só em ambiente local       |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável. A aplicação recusa uma chave administrativa    |
+| `DEMO_MODE`                | Opcional. Com `true`, libera o "Recomeçar demo", que apaga dados |
 
 Nunca envie o arquivo `.env` para o repositório.
 
