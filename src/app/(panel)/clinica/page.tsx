@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
-import { titleClass } from "@/components/styles";
+import { overtitleClass, titleClass } from "@/components/styles";
 import { ThemeChoice } from "@/components/theme-choice";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
@@ -22,9 +22,7 @@ export default async function ClinicPage() {
   return (
     <div className="space-y-6">
       <h1 className={titleClass}>
-        <span className="mb-1.5 block font-sans text-[0.9375rem] leading-normal font-semibold tracking-normal text-muted">
-          {store.name}
-        </span>
+        <span className={overtitleClass}>{store.name}</span>
         {getTerms(store.segment).t("aba_negocio")}
       </h1>
       <ul className="divide-y divide-line rounded-block bg-surface-2">
