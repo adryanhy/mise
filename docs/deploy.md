@@ -75,6 +75,7 @@ Só dados de exemplo. Nenhuma conta de vendedora real é criada antes da MISE-01
 1. Na Vercel, em Deployments, abra a publicação anterior e use "Instant Rollback". Pela linha de comando: `vercel rollback <endereço da publicação>`.
 2. Depois de voltar, as publicações novas não assumem o domínio sozinhas. Quando a correção entrar na `main`, use "Undo Rollback" no painel, ou promova a publicação nova.
 3. A volta não desfaz migrações. Por isso toda migração precisa funcionar com a versão anterior do código, e a remoção de uma coluna é feita em duas entregas.
+4. Exceção: não volte para uma publicação anterior à MISE-017. A migração dela apagou tabelas e colunas que as telas antigas usam, e só o login e a página inicial funcionariam. Corrija com uma publicação nova.
 
 ## Trocar segredos
 

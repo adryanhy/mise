@@ -66,7 +66,7 @@ describe("without a login", () => {
 });
 
 it("the login form never puts the password in an address", async () => {
-  const { html } = await new Browser().request("/login?next=/catalogo");
+  const { html } = await new Browser().request("/login?next=/configuracoes");
 
   expect(html).toMatch(/<form[^>]* method="post"/);
   expect(html).toMatch(/<form[^>]* action="\/api\/auth\/login"/);
@@ -134,7 +134,7 @@ describe("login", () => {
     expect(status).toBe(200);
     expect(html).toContain(NO_ACCESS);
     expect(html).toContain("Sair");
-    expect(html).not.toContain("Você está na loja");
+    expect(html).not.toContain("Em construção");
   });
 
   it("gives the same answer to a wrong password and an unknown account", async () => {
@@ -196,7 +196,7 @@ describe("forged and expired sessions", () => {
     const { status, location, html } = await browser.request("/");
     expect([303, 307]).toContain(status);
     expect(location).toBe("/login");
-    expect(html).not.toContain("Você está na loja");
+    expect(html).not.toContain("Em construção");
   }
 
   it("refuses a token with changed claims", async () => {

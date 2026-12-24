@@ -122,12 +122,6 @@ describe("app_runtime role", () => {
     const grantee = "app_runtime";
     expect(tables).toEqual(
       [
-        ["capacity_exception", "DELETE"],
-        ["capacity_exception", "SELECT"],
-        ["order", "SELECT"],
-        ["order_item", "SELECT"],
-        ["product", "SELECT"],
-        ["product_variant", "SELECT"],
         ["store", "SELECT"],
         ["store_member", "SELECT"],
         ["store_weekday", "SELECT"],
@@ -135,116 +129,22 @@ describe("app_runtime role", () => {
     );
     expect(columns).toEqual([
       {
-        table: "capacity_exception",
-        grantee,
-        privilege: "INSERT",
-        columns: ["capacity", "date", "store_id"],
-      },
-      {
-        table: "capacity_exception",
-        grantee,
-        privilege: "UPDATE",
-        columns: ["capacity"],
-      },
-      {
-        table: "order",
-        grantee,
-        privilege: "INSERT",
-        columns: [
-          "acceptance_key",
-          "delivery_fee_cents",
-          "deposit_cents",
-          "fulfillment_date",
-          "fulfillment_time",
-          "fulfillment_type",
-          "store_id",
-          "total_cents",
-        ],
-      },
-      {
-        table: "order_item",
-        grantee,
-        privilege: "INSERT",
-        columns: [
-          "agenda_weight",
-          "order_id",
-          "product_name",
-          "quantity",
-          "store_id",
-          "unit_price_cents",
-          "variant_id",
-          "variant_name",
-        ],
-      },
-      {
-        table: "product",
-        grantee,
-        privilege: "INSERT",
-        columns: [
-          "active",
-          "agenda_weight",
-          "allows_delivery",
-          "created_at",
-          "description",
-          "lead_days",
-          "name",
-          "store_id",
-          "updated_at",
-        ],
-      },
-      {
-        table: "product",
-        grantee,
-        privilege: "UPDATE",
-        columns: [
-          "active",
-          "agenda_weight",
-          "allows_delivery",
-          "description",
-          "lead_days",
-          "name",
-          "updated_at",
-        ],
-      },
-      {
-        table: "product_variant",
-        grantee,
-        privilege: "INSERT",
-        columns: ["active", "name", "price_cents", "product_id", "store_id"],
-      },
-      {
-        table: "product_variant",
-        grantee,
-        privilege: "UPDATE",
-        columns: ["active", "name", "price_cents"],
-      },
-      {
         table: "store",
         grantee,
         privilege: "UPDATE",
-        columns: [
-          "cancellation_policy",
-          "capacity_mode",
-          "delivery_fee_cents",
-          "deposit_bps",
-          "name",
-          "pix_key",
-          "pix_key_type",
-          "schedule_updated_at",
-          "updated_at",
-        ],
+        columns: ["name", "schedule_updated_at", "updated_at"],
       },
       {
         table: "store_weekday",
         grantee,
         privilege: "INSERT",
-        columns: ["capacity", "closes_at", "opens_at", "store_id", "weekday"],
+        columns: ["closes_at", "opens_at", "store_id", "weekday"],
       },
       {
         table: "store_weekday",
         grantee,
         privilege: "UPDATE",
-        columns: ["capacity", "closes_at", "opens_at"],
+        columns: ["closes_at", "opens_at"],
       },
     ]);
   });
@@ -454,18 +354,17 @@ describe("store isolation", () => {
   });
 
   it("updates only the own store without any filter", async () => {
+    const changed = new Date("2030-01-01T00:00:00Z");
     const { count } = await withUserStore(storeA.userId, (tx) =>
-      tx.store.updateMany({ data: { depositBps: 2500 } }),
+      tx.store.updateMany({ data: { scheduleUpdatedAt: changed } }),
     );
 
     expect(count).toBe(1);
     const stores = await admin.store.findMany({
-      where: { id: { in: [storeA.id, storeB.id] } },
-      select: { id: true, depositBps: true },
+      where: { scheduleUpdatedAt: changed },
+      select: { id: true },
     });
-    expect(stores).toHaveLength(2);
-    expect(stores).toContainEqual({ id: storeA.id, depositBps: 2500 });
-    expect(stores).toContainEqual({ id: storeB.id, depositBps: 5000 });
+    expect(stores).toEqual([{ id: storeA.id }]);
   });
 
   it("does not update the other store by its id", async () => {
@@ -628,59 +527,25 @@ describe("row level security catalog", () => {
 });
 
 describe("store constraints", () => {
-  it("applies the defaults", async () => {
-    const store = await admin.store.findUnique({ where: { id: storeB.id } });
+  it.each(["x", "é".repeat(80)])(
+    "accepts a name inside the limits (%#)",
+    async (name) => {
+      const { count } = await withUserStore(storeA.userId, (tx) =>
+        tx.store.updateMany({ data: { name } }),
+      );
 
-    expect(store).toMatchObject({
-      pixKeyType: null,
-      pixKey: null,
-      depositBps: 5000,
-      deliveryFeeCents: null,
-      cancellationPolicy: null,
-      capacityMode: "orders",
-    });
-  });
-
-  it.each([
-    { depositBps: 0, deliveryFeeCents: 0, name: "x" },
-    {
-      depositBps: 10000,
-      deliveryFeeCents: 100000,
-      name: "é".repeat(80),
-      cancellationPolicy: "é".repeat(1000),
+      expect(count).toBe(1);
     },
-    { pixKeyType: "email" as const, pixKey: "loja@example.com" },
-    { pixKeyType: "email" as const, pixKey: "x".repeat(77) },
-    { pixKeyType: null, pixKey: null },
-  ])("accepts values inside the limits (%#)", async (data) => {
-    const { count } = await withUserStore(storeA.userId, (tx) =>
-      tx.store.updateMany({ data }),
-    );
+  );
 
-    expect(count).toBe(1);
-  });
-
-  it.each([
-    ["store_deposit_bps_range", { depositBps: -1 }],
-    ["store_deposit_bps_range", { depositBps: 10001 }],
-    ["store_delivery_fee_cents_range", { deliveryFeeCents: -1 }],
-    ["store_delivery_fee_cents_range", { deliveryFeeCents: 100001 }],
-    ["store_name_length", { name: "" }],
-    ["store_name_length", { name: "x".repeat(81) }],
-    [
-      "store_cancellation_policy_length",
-      { cancellationPolicy: "x".repeat(1001) },
-    ],
-    ["store_pix_key_length", { pixKeyType: "email" as const, pixKey: "" }],
-    [
-      "store_pix_key_length",
-      { pixKeyType: "email" as const, pixKey: "x".repeat(78) },
-    ],
-    ["store_pix_key_pair", { pixKeyType: "email" as const, pixKey: null }],
-    ["store_pix_key_pair", { pixKeyType: null, pixKey: "loja@example.com" }],
-  ])("%s rejects values outside the limits (%#)", async (constraint, data) => {
-    await expect(
-      withUserStore(storeA.userId, (tx) => tx.store.updateMany({ data })),
-    ).rejects.toThrow(constraint);
-  });
+  it.each(["", "x".repeat(81)])(
+    "store_name_length rejects a name outside the limits (%#)",
+    async (name) => {
+      await expect(
+        withUserStore(storeA.userId, (tx) =>
+          tx.store.updateMany({ data: { name } }),
+        ),
+      ).rejects.toThrow("store_name_length");
+    },
+  );
 });

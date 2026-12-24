@@ -478,8 +478,8 @@ describe("without the public keys", () => {
     await startApp({ SUPABASE_URL: gateway.url });
     gateway.calls = [];
 
-    const page = await browser.request("/catalogo");
-    expect(page.location).toBe("/login?next=%2Fcatalogo");
+    const page = await browser.request("/configuracoes");
+    expect(page.location).toBe("/login?next=%2Fconfiguracoes");
     const form = await browser.request(page.location ?? "");
     expect(form.status).toBe(200);
     expect(form.html).toContain("Entrar no Mise");
@@ -500,7 +500,7 @@ describe("without the public keys", () => {
 
     gateway.failure = () => undefined;
     await new Promise((done) => setTimeout(done, 61_000));
-    expect((await browser.request("/catalogo")).status).toBe(200);
+    expect((await browser.request("/configuracoes")).status).toBe(200);
     for (const person of leaving) {
       expect((await person.request("/")).location).toBe("/login");
     }

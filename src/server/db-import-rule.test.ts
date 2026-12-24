@@ -104,7 +104,7 @@ describe("database access rules", () => {
     [IMPORTS, SERVER, importDb("././db")],
     [IMPORTS, SERVER, importDb("./db.ts")],
     [IMPORTS, SERVER, importDb("@/server/db")],
-    [IMPORTS, "src/server/catalog/example.ts", importDb("../db")],
+    [IMPORTS, "src/server/clinic/example.ts", importDb("../db")],
     [IMPORTS, "src/server/example.test.ts", importDb("./db")],
     [SYNTAX, SERVER, 'await import("./db");'],
     [SYNTAX, SERVER, "await import(`./db`);"],

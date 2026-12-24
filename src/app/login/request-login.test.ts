@@ -19,10 +19,10 @@ afterEach(() => {
 describe("requestLogin", () => {
   it("sends JSON to the exact address", async () => {
     const fetch = answer(() =>
-      Response.json({ ok: true, redirectTo: "/catalogo" }),
+      Response.json({ ok: true, redirectTo: "/configuracoes" }),
     );
 
-    expect(await requestLogin(login)).toEqual({ redirectTo: "/catalogo" });
+    expect(await requestLogin(login)).toEqual({ redirectTo: "/configuracoes" });
     expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

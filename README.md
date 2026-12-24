@@ -87,7 +87,6 @@ O build não precisa de banco nem de segredos.
 - Migrações e operações administrativas usam outro papel, que precisa de `BYPASSRLS` ou de superusuário para alcançar os dados.
 - No código, use sempre `withUserStore`, de `src/server/with-store.ts`, para acessar dados de loja. Ele recusa a conexão se o papel não for `app_runtime`, se tiver privilégios extras ou se for dono de algum objeto do banco. Só esse arquivo pode importar `db.ts`.
 - Em `src/`, só `with-store.ts` pode usar `set_config`, `$queryRawUnsafe`, `$executeRawUnsafe`, `Prisma.raw` e `Prisma.sql` chamado como função. O lint recusa o resto. A forma ``Prisma.sql`...` `` continua permitida.
-- Produtos e preços passam só por `src/server/catalog/products.ts`. Nada é apagado: produtos e variações são desativados.
 
 ## Login e sessão
 
@@ -104,34 +103,18 @@ O build não precisa de banco nem de segredos.
 
 ## Configurações da loja
 
-- A tela e o servidor usam a mesma validação, em `src/lib/validation/store-settings.ts`. Valores em dinheiro são centavos inteiros, e percentuais são pontos-base.
-- Taxa de entrega nula significa que a loja só oferece retirada. Taxa `0` é entrega grátis.
-- A chave Pix é dado sensível e não pode aparecer em log, erro ou teste com dado real. Por isso, `next.config.ts` desliga o registro dos argumentos das ações em `npm run dev`.
-
-## Catálogo
-
-- A tela e o servidor usam a mesma validação, em `src/lib/validation/product.ts`: até 50 variações por produto. `product-form.ts` converte o formulário.
+- A tela e o servidor usam a mesma validação, em `src/lib/validation/store-settings.ts`. Salvar com uma versão antiga (outra aba) não grava nada e oferece recarregar.
 - Todo texto escrito pela loja passa por `src/lib/validation/text.ts`, que recusa caracteres que escondem ou invertem texto. Campos novos devem usar a mesma função.
+- Dado pessoal não pode aparecer em log, erro ou teste com dado real. Por isso, `next.config.ts` desliga o registro dos argumentos das ações em `npm run dev`.
 
-## Capacidade e horários
+## Horários
 
 - Datas e horas de negócio seguem `America/Sao_Paulo`, em `src/lib/business-date.ts`. O relógio entra como parâmetro, para testar viradas de dia sem depender do fuso do servidor.
-- O limite do dia é a exceção da data ou, sem ela, o do dia da semana. Limite nulo, limite `0` ou dia sem horário fecha o dia. Uma exceção troca só o limite, nunca o horário.
-- No modo `orders`, cada pedido ocupa 1 vaga. No modo `units`, ocupa a soma de quantidade × peso copiado no pedido. Pedidos cancelados não contam.
-- Mudar limite, horário, peso ou modo nunca altera pedidos já aceitos. Trocar o modo com datas acima do limite pede confirmação da lista calculada no servidor.
-- As gravações de horários, exceções e preços usam a trava da loja (`src/server/store/lock.ts`), a mesma da reserva de pedidos.
-- `src/server/schedule/availability.ts` não chama IA: confere uma data, acha a próxima livre em até 90 dias e simula a troca de modo sem gravar.
-- A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário. Limite em branco ou dia sem horário é "sem atendimento", e nenhuma exceção abre a data. Limite `0` com horário é "fechado", e uma exceção pode abrir uma data.
-- Ao trocar o modo, o servidor calcula a lista com os limites enviados junto, não com os gravados. A tela mostra a lista que ele devolveu e reenvia essa mesma lista na confirmação. Se a lista mudou nesse meio-tempo, o servidor recusa e a tela pede nova confirmação.
+- Cada dia da semana tem início e fim. Dia sem os dois fica fechado.
+- `src/server/schedule/availability.ts` diz se uma data e uma hora estão dentro do horário e ainda não passaram. Não lê o banco nem o relógio.
+- As gravações de horários usam a trava da loja (`src/server/store/lock.ts`).
+- A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário.
 - Salvar com uma versão antiga dos horários (outra aba) não grava nada e oferece recarregar.
-
-## Reserva de pedidos
-
-- `src/server/orders/reserve.ts` é o único caminho que cria pedidos. Trava a loja e só depois lê limite, preços, taxa e ocupação, tudo na mesma transação e sem chamada de rede.
-- Preço, nome, peso, taxa e percentual do sinal vêm do banco e são copiados no pedido. O total é itens + taxa; o sinal é total × pontos-base ÷ 10000, com meio centavo para cima.
-- A mesma chave de aceite com os mesmos dados devolve o pedido existente; com outros dados, `KEY_REUSED`.
-- Espera pela trava passa de 5 s → `ReservationBusyError`, que pode ser repetida.
-- O papel do app só insere as colunas que a reserva preenche: situação e datas de criação ficam com o banco.
 
 ## Variáveis de ambiente
 

@@ -92,8 +92,7 @@ export async function stopApp() {
     const member = await db.storeMember.findUnique({ where: { userId } });
     if (member) {
       const { storeId } = member;
-      await db.productVariant.deleteMany({ where: { storeId } });
-      await db.product.deleteMany({ where: { storeId } });
+      await db.storeWeekday.deleteMany({ where: { storeId } });
       await db.storeMember.delete({ where: { userId } });
       await db.store.delete({ where: { id: storeId } });
     }

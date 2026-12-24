@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // In development, Next.js logs the arguments of every action, and they can
-  // have a password or a Pix key.
+  // have a password or personal data.
   logging: { serverFunctions: false },
   poweredByHeader: false,
   headers: () => [

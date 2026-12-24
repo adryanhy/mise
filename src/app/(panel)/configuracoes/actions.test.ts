@@ -10,11 +10,6 @@ vi.mock("@/server/store/settings", () => ({ updateStoreSettings: vi.fn() }));
 
 const values = {
   name: "Loja",
-  pixKeyType: "email",
-  pixKey: "loja@example.com",
-  deposit: "50",
-  deliveryFee: "",
-  cancellationPolicy: "Sem devolução.",
   updatedAt: "2026-01-02T03:04:05.678Z",
 };
 
@@ -50,15 +45,7 @@ describe("saveSettings", () => {
     expect(await saveSettings(null, data)).toEqual({ status: "saved" });
     expect(updateStoreSettings).toHaveBeenCalledExactlyOnceWith(
       "session-user",
-      {
-        name: "Loja",
-        pixKeyType: "email",
-        pixKey: "loja@example.com",
-        depositBps: 5000,
-        deliveryFeeCents: null,
-        cancellationPolicy: "Sem devolução.",
-        updatedAt: values.updatedAt,
-      },
+      values,
     );
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
@@ -76,12 +63,12 @@ describe("saveSettings", () => {
     vi.mocked(updateStoreSettings).mockResolvedValueOnce({
       ok: false,
       reason: "INVALID",
-      issues: [{ path: ["depositBps"], message: "Errado." }],
+      issues: [{ path: ["name"], message: "Errado." }],
     });
     expect(await saveSettings(null, form())).toEqual({
       status: "invalid",
       values,
-      errors: { deposit: "Errado." },
+      errors: { name: "Errado." },
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
