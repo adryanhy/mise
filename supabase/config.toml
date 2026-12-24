@@ -1,5 +1,6 @@
 # Supabase local, usado só para o login. Os dados das lojas ficam no banco do
-# docker-compose.yml. As portas 5542x evitam disputa com outros projetos.
+# docker-compose.yml. As portas 2542x evitam disputa com outros projetos
+# e ficam abaixo de 32768: acima disso, o Linux as usa em conexões de saída.
 project_id = "mise"
 
 [api]
