@@ -37,6 +37,15 @@ it("leaves the prices to the tools", () => {
   expect(promptFor("estetica")).not.toMatch(/120,00|150,00/);
 });
 
+it("has the appointment that waits for an answer, only when there is one", () => {
+  const summary = "Laser, terça-feira, 29/12, às 10:00, com Juliana";
+  const store = { name: "Exemplo", segment: "estetica" };
+  const prompt = buildSystemPrompt(store, catalog, NOW, { summary });
+  expect(prompt).toContain(`aguardando a resposta da pessoa: ${summary}.`);
+  expect(prompt).toContain(`"Posso confirmar ${summary}?"`);
+  expect(promptFor("estetica")).not.toContain("responder_confirmacao");
+});
+
 it("uses the words of the segment", () => {
   expect(promptFor("vet")).toContain("tutores");
   expect(promptFor("odonto")).toContain("pacientes");

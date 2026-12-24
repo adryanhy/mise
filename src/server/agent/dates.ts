@@ -15,3 +15,14 @@ export const WEEKDAYS = [
 export function dayLabel(date: string): string {
   return `${WEEKDAYS[weekdayOf(date)]}, ${date.slice(8)}/${date.slice(5, 7)}`;
 }
+
+/** How the agent writes a booking, which `confirmation.ts` reads again. */
+export function describeBooking(booking: {
+  procedure: string;
+  professional: string;
+  date: string;
+  time: string;
+}): string {
+  const { procedure, professional, date, time } = booking;
+  return `${procedure}, ${dayLabel(date)}, às ${time}, com ${professional}`;
+}

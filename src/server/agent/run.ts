@@ -8,18 +8,31 @@ import type {
 import { getTerms } from "@/lib/terms";
 import { clientMessageSchema } from "@/lib/validation/client-message";
 import { hasInvalidCharacters, maxLength } from "@/lib/validation/text";
-import { listProcedures, listProfessionals } from "@/server/clinic/catalog";
+import {
+  listPackages,
+  listProcedures,
+  listProfessionals,
+} from "@/server/clinic/catalog";
 import { lockStore } from "@/server/store/lock";
-import { withUserStore, type Tx } from "@/server/with-store";
+import { withUserStore } from "@/server/with-store";
 import {
   AgentError,
   askModel,
   type ChatMessage,
   type ToolResult,
 } from "./client";
-import type { LastExchange } from "./confirmation";
+import { claimsAnswer, type LastExchange } from "./confirmation";
+import { addMessage } from "./messages";
+import { checkNames, type Catalog } from "./names";
 import { buildSystemPrompt } from "./prompt";
-import { runTool, TOOL_DEFINITIONS, toolName, type ToolContext } from "./tools";
+import { findReminder, type Reminder } from "./reminder";
+import {
+  clearAnswer,
+  runTool,
+  toolDefinitions,
+  toolName,
+  type ToolContext,
+} from "./tools";
 
 export type AgentAction = { tool: string; ok: boolean };
 
@@ -55,6 +68,8 @@ const LIMITS = [
   { max: 10, windowMs: MINUTE },
   { max: 100, windowMs: 24 * 60 * MINUTE },
 ];
+/** The tools that change the schedule. */
+const CHANGES = new Set(["agendar", "responder_confirmacao"]);
 const [fitsMessage] = maxLength(2000);
 
 type HistoryItem = { author: MessageAuthor; body: string };
@@ -63,34 +78,8 @@ type Started = {
   clientId: string;
   state: ConversationState;
   history: HistoryItem[];
+  reminder: Reminder | null;
 };
-
-/** Saves a message after every other one, whatever the clock says. */
-async function addMessage(
-  tx: Tx,
-  message: {
-    storeId: string;
-    conversationId: string;
-    author: MessageAuthor;
-    body: string;
-  },
-  at: Date,
-): Promise<Date> {
-  const { storeId, conversationId } = message;
-  const last = await tx.message.findFirst({
-    where: { storeId, conversationId },
-    select: { createdAt: true },
-    orderBy: { createdAt: "desc" },
-  });
-  const createdAt = new Date(
-    Math.max(at.getTime(), (last?.createdAt.getTime() ?? 0) + 1),
-  );
-  await tx.message.create({
-    data: { ...message, createdAt },
-    select: { id: true },
-  });
-  return createdAt;
-}
 
 /** Saves the message of the client and, if the agent answers, marks it busy. */
 async function start(
@@ -146,7 +135,8 @@ async function start(
       orderBy: { createdAt: "desc" },
       take: HISTORY,
     });
-    return { store, clientId, state, history: newest.reverse() };
+    const reminder = await findReminder(tx, storeId, clientId, now);
+    return { store, clientId, state, history: newest.reverse(), reminder };
   });
 }
 
@@ -229,37 +219,90 @@ function lastExchange(history: HistoryItem[]): LastExchange {
   };
 }
 
+/** With the names of the reminder, which may have left the catalog. */
+const namesOf = (
+  { procedures, professionals }: Catalog,
+  { reminder }: ToolContext,
+): Catalog =>
+  reminder
+    ? {
+        procedures: [...procedures, { name: reminder.procedure }],
+        professionals: [...professionals, { name: reminder.professional }],
+      }
+    : { procedures, professionals };
+
 type Turn = {
   actions: AgentAction[];
-  booked?: string;
+  /** What changed in the schedule. */
+  change?: string;
   handoff?: HandoffReason;
 };
+
+/**
+ * The model can write "confirmado" without using the tool, or forget the answer
+ * of the client. So a clear answer always counts, and a claim without a change
+ * becomes the question again.
+ */
+async function settleReminder(
+  turn: Turn,
+  context: ToolContext,
+  text: string,
+): Promise<string> {
+  const { reminder } = context;
+  if (!reminder || turn.change) return text;
+  const status = clearAnswer(context);
+  if (status) {
+    const tool = "responder_confirmacao";
+    const outcome = await runTool(context, tool, { status });
+    turn.actions.push({ tool, ok: outcome.ok });
+    // The reception changed something in the meantime.
+    if (!outcome.ok) throw new AgentError("interrupted");
+    turn.change = outcome.change;
+    turn.handoff ??= outcome.handoff;
+    return `${turn.change}.`;
+  }
+  return claimsAnswer(text) ? `Posso confirmar ${reminder.summary}?` : text;
+}
 
 /** Fills `turn` as it goes, so that a failure does not lose what was done. */
 async function converse(
   turn: Turn,
   context: ToolContext,
-  conversationId: string,
   { store, history }: Started,
 ): Promise<string> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const [procedures, professionals] = await Promise.all([
+  const [procedures, professionals, packages] = await Promise.all([
     listProcedures(context.userId),
     listProfessionals(context.userId),
+    listPackages(context.userId),
   ]);
   const catalog = { procedures, professionals };
-  const system = buildSystemPrompt(store, catalog, context.now);
+  const system = buildSystemPrompt(
+    store,
+    catalog,
+    context.now,
+    context.reminder,
+  );
+  const tools = toolDefinitions(context);
   const messages = toChat(history);
 
   for (let round = 1; round <= MAX_ROUNDS; round++) {
     const { content, text, toolUses } = await askModel(
-      { system, tools: TOOL_DEFINITIONS, messages },
+      { system, tools, messages },
       signal,
     );
     if (toolUses.length === 0) {
       if (!fitsMessage(text) || hasInvalidCharacters(text, { multiline: true }))
         throw new AgentError("invalid_answer");
-      return text;
+      const known = [
+        store.name,
+        ...professionals.map(({ roleLabel }) => roleLabel),
+        ...packages.map(({ name }) => name),
+        ...history.map(({ body }) => body),
+      ];
+      const answer = checkNames(text, namesOf(catalog, context), known);
+      if (answer === null) throw new AgentError("unknown_name");
+      return settleReminder(turn, context, answer);
     }
     // The client would get no answer about what these tools did.
     const isLast = round === MAX_ROUNDS;
@@ -271,15 +314,18 @@ async function converse(
     for (const { id, name, input } of toolUses) {
       signal.throwIfAborted();
       const isBooking = name === "agendar";
-      if (isBooking && !(await isWithAgent(context.userId, conversationId))) {
+      if (
+        isBooking &&
+        !(await isWithAgent(context.userId, context.conversationId))
+      ) {
         throw new AgentError("interrupted");
       }
       const outcome =
-        isBooking && turn.booked
-          ? { ok: false, content: '{"erro":"Só um agendamento por mensagem."}' }
+        turn.change && CHANGES.has(name)
+          ? { ok: false, content: '{"erro":"Só uma mudança por mensagem."}' }
           : await runTool(context, name, input);
       turn.actions.push({ tool: toolName(name), ok: outcome.ok });
-      if ("booked" in outcome) turn.booked = outcome.booked;
+      if ("change" in outcome) turn.change = outcome.change;
       if ("handoff" in outcome) turn.handoff ??= outcome.handoff;
       results.push({
         type: "tool_result",
@@ -289,7 +335,7 @@ async function converse(
       });
     }
     // The server writes the rest, so no opinion about health gets through.
-    if (turn.handoff) return "";
+    if (turn.handoff) return settleReminder(turn, context, "");
     messages.push(
       { role: "assistant", content },
       { role: "user", content: results },
@@ -330,10 +376,17 @@ export async function runAgent(
   const turn: Turn = { actions: [] };
   let reply = "";
   try {
-    const { clientId, history } = started;
+    const { clientId, history, reminder } = started;
     const exchange = lastExchange(history);
-    const context = { userId, clientId, exchange, now };
-    reply = await converse(turn, context, conversationId, started);
+    const context = {
+      userId,
+      clientId,
+      conversationId,
+      exchange,
+      reminder,
+      now,
+    };
+    reply = await converse(turn, context, started);
   } catch (error) {
     console.error(`Agent failed: ${codeOf(error)}`);
     turn.handoff ??= "unknown";
@@ -343,7 +396,7 @@ export async function runAgent(
     const { t } = getTerms(started.store.segment);
     const isHealth = turn.handoff === "health";
     const transfer = t(isHealth ? "transferencia_saude" : "transferencia");
-    reply = turn.booked ? `Agendado: ${turn.booked}. ${transfer}` : transfer;
+    reply = turn.change ? `${turn.change}. ${transfer}` : transfer;
   }
 
   const at = new Date(now.getTime() + performance.now() - clock);

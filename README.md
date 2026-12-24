@@ -159,6 +159,8 @@ Nunca envie o arquivo `.env` para o repositório.
 ## Atendente com IA
 
 - O código fica em `src/server/agent/`. A IA só age pelas ferramentas de `tools.ts`, sempre para a cliente da conversa, e só agenda um horário que o atendente já escreveu e a cliente aceitou.
+- `sendReminder` escreve o lembrete na conversa e pergunta se a cliente confirma. A resposta só muda o último atendimento lembrado, enquanto estiver pendente. Uma resposta clara vale mesmo se a IA esquecer a ferramenta. Um "não vou" cancela e passa a conversa para a recepção. Se não ficar claro, o atendente pergunta de novo.
+- Antes de enviar, o servidor confere os nomes de profissionais, e o procedimento da pergunta final, com o catálogo. Um nome que não existe passa a conversa para a recepção.
 - Vão para a Anthropic: as últimas 20 mensagens da conversa e os dados da clínica. Nome e telefone da cliente, do cadastro, não vão. Nada da conversa entra no log.
 - Avaliação manual, com a chave real e custo de centavos, no banco local: `npm run agent:eval`. Ela não roda no CI. Passe `ANTHROPIC_API_KEY` só pelo ambiente.
 

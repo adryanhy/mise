@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wasOffered } from "./confirmation";
+import { claimsAnswer, wasAnswered, wasOffered } from "./confirmation";
 
 const choice = {
   procedure: "Peeling químico",
@@ -19,6 +19,10 @@ describe("wasOffered", () => {
     ["Peeling químico com Juliana, 29/12 às 14h00?", "Pode"],
     [OFFER, "Sim, pode marcar no dia 29 com a Juliana, obrigada!"],
     [OFFER, "pode ser\nconfirmo 😊"],
+    [OFFER, "Claro que sim!"],
+    [OFFER, "Com certeza"],
+    [OFFER, "Sim, dia 29/12 às 14h com a Juliana"],
+    [OFFER, "vou sim, que bom"],
     [OFFER, "SIIIM!!! 👍🏽"],
     [OFFER, "ss, blz, valeu :)"],
     [OFFER, "Sim, terça, 29/12, às 14h, com a Juliana"],
@@ -72,6 +76,13 @@ describe("wasOffered", () => {
     "pode ser à tarde",
     "pode ser de noite",
     "quero já",
+    "claro que não",
+    "com certeza não",
+    "vou pensar",
+    "vou  confirmar",
+    "vou\nconfirmar",
+    "ok, que horário?",
+    "sim, dia 30/12",
     "ok, dia 30",
     "sim, 30/12",
     "sim, quarta-feira",
@@ -84,5 +95,123 @@ describe("wasOffered", () => {
     "",
   ])("refuses the answer %j", (answer) => {
     expect(wasOffered({ offer: OFFER, answer }, choice)).toBe(false);
+  });
+});
+
+describe("claimsAnswer", () => {
+  it.each([
+    "Sua Drenagem está confirmada!",
+    "Pronto, cancelei.",
+    "Confirmamos seu horário",
+    "Horário DESMARCADO",
+  ])("finds %j", (text) => {
+    expect(claimsAnswer(text)).toBe(true);
+  });
+
+  it.each([
+    OFFER.replace("agendar", "confirmar"),
+    "Só para confirmar: você vem?",
+    "Quer cancelar?",
+  ])("accepts %j", (text) => {
+    expect(claimsAnswer(text)).toBe(false);
+  });
+});
+
+describe("wasAnswered", () => {
+  const CONFIRM = OFFER.replace("agendar", "confirmar");
+  const CANCEL = OFFER.replace("agendar", "cancelar");
+  const statusFor = (offer: string | null, answer: string) =>
+    (["confirmed", "cancelled"] as const).filter((status) =>
+      wasAnswered({ offer, answer }, choice, status),
+    );
+
+  it.each([
+    "confirmo",
+    "sim",
+    "👍",
+    "Confirmado, obrigada!",
+    "vou sim",
+    "Eu vou",
+    "estarei lá",
+    "pode confirmar",
+    "Claro que sim, dia 29/12 às 14h",
+  ])("confirms with %j", (answer) => {
+    expect(statusFor(CONFIRM, answer)).toEqual(["confirmed"]);
+  });
+
+  it.each([
+    "não vou",
+    "não posso",
+    "Nao vou poder ir",
+    "infelizmente não consigo ir 😢",
+    "não vai dar, desculpa",
+    "não vou conseguir mais",
+    "dia 29 não posso",
+    "cancela por favor",
+    "Quero cancelar",
+  ])("cancels with %j", (answer) => {
+    expect(statusFor(CONFIRM, answer)).toEqual(["cancelled"]);
+    expect(statusFor(CANCEL, answer)).toEqual(["cancelled"]);
+  });
+
+  it.each([
+    "não",
+    "talvez",
+    "não sei",
+    "acho que não vou",
+    "acho que sim",
+    "não vou cancelar",
+    "não cancela",
+    "não quero cancelar",
+    "não vou faltar",
+    "não posso perder",
+    "não vou me atrasar",
+    "não vou com a Juliana",
+    "sim, não vou",
+    "sim, mas não posso às 14h",
+    "não posso às 15h",
+    "vou ver",
+    "vou confirmar",
+    "posso?",
+    "não vou?",
+    "qual o endereço?",
+    "obrigada",
+    "😢",
+    "",
+  ])("changes nothing with %j", (answer) => {
+    expect(statusFor(CONFIRM, answer)).toEqual([]);
+  });
+
+  it.each(["sim", "pode", "pode cancelar, obrigada", "ok 👍", "isso"])(
+    "cancels with %j after the question about it",
+    (answer) => {
+      expect(statusFor(CANCEL, answer)).toEqual(["cancelled"]);
+    },
+  );
+
+  it.each(["não", "vou", "sim, vou", "quero ir", "confirmo", "não cancela"])(
+    "does not cancel with %j after the question about it",
+    (answer) => {
+      expect(statusFor(CANCEL, answer)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["nothing", null],
+    ["another time", CONFIRM.replace("14:00", "15:00")],
+    ["another date", CONFIRM.replace("29/12", "30/12")],
+    ["another procedure", CONFIRM.replace("Peeling químico", "Laser")],
+    ["both", `${CONFIRM} ${CANCEL}`],
+    ["a booking", OFFER],
+    ["no question", CONFIRM.replace("Posso confirmar ", "Seu horário: ")],
+  ])("refuses after a message about %s", (_, offer) => {
+    expect(statusFor(offer, "sim")).toEqual([]);
+    expect(statusFor(offer, "não vou")).toEqual([]);
+  });
+
+  it("does not book after a question about another action", () => {
+    for (const offer of [CONFIRM, CANCEL]) {
+      expect(wasOffered({ offer, answer: "sim" }, choice)).toBe(false);
+    }
   });
 });

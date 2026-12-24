@@ -119,20 +119,25 @@ const PREVIOUS: Record<AppointmentStatus, readonly AppointmentStatus[]> = {
   missed: ["pending", "confirmed"],
 };
 
-/** `userId` always comes from `requireUser`. */
+/**
+ * Nobody misses a time that has not started. `userId` always comes from
+ * `requireUser`.
+ */
 export async function setStatus(
   userId: string,
   appointmentId: string,
   status: AppointmentStatus,
+  now: Date = new Date(),
 ): Promise<SetStatusResult> {
   return withUserStore<SetStatusResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
     const appointment = await tx.appointment.findFirst({
       where: { id: appointmentId, storeId },
-      select: { status: true },
+      select: { status: true, startsAt: true },
     });
     if (!appointment) return { ok: false, error: "NOT_FOUND" };
-    if (!PREVIOUS[status].includes(appointment.status)) {
+    const isEarly = status === "missed" && appointment.startsAt > now;
+    if (isEarly || !PREVIOUS[status].includes(appointment.status)) {
       return { ok: false, error: "NOT_ALLOWED" };
     }
     await tx.appointment.update({

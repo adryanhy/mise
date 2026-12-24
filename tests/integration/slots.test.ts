@@ -406,6 +406,7 @@ describe("book", () => {
 describe("setStatus", () => {
   const OK = { ok: true };
   const NOT_ALLOWED = { ok: false, error: "NOT_ALLOWED" };
+  const AFTER = businessInstant(TUESDAY, "10:00");
 
   it.each(["cancelled", "missed"] as const)(
     "frees the time when it becomes %s",
@@ -413,7 +414,7 @@ describe("setStatus", () => {
       const id = await booked(TUESDAY, "10:00");
       expect(await times(TUESDAY)).not.toContain("10:00");
 
-      expect(await setStatus(userId, id, status)).toEqual(OK);
+      expect(await setStatus(userId, id, status, AFTER)).toEqual(OK);
 
       expect(await times(TUESDAY)).toContain("10:00");
       expect(await bookAna(TUESDAY, "10:00")).toMatchObject(OK);
@@ -443,7 +444,9 @@ describe("setStatus", () => {
       await admin.appointment.update({ where: { id }, data: { status: from } });
       const ok = allowed.includes(`${from}>${to}`);
 
-      expect(await setStatus(userId, id, to)).toEqual(ok ? OK : NOT_ALLOWED);
+      expect(await setStatus(userId, id, to, AFTER)).toEqual(
+        ok ? OK : NOT_ALLOWED,
+      );
 
       const { status } = await admin.appointment.findUniqueOrThrow({
         where: { id },
@@ -451,6 +454,14 @@ describe("setStatus", () => {
       expect(status).toBe(ok ? to : from);
     },
   );
+
+  it("does not become missed before it starts", async () => {
+    const id = await booked(TUESDAY, "10:00");
+    const before = new Date(AFTER.getTime() - 1);
+
+    expect(await setStatus(userId, id, "missed", before)).toEqual(NOT_ALLOWED);
+    expect(await setStatus(userId, id, "missed", AFTER)).toEqual(OK);
+  });
 
   it("does not find an appointment of another store", async () => {
     const id = await booked(TUESDAY, "10:00");

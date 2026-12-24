@@ -23,15 +23,19 @@ import {
   type DayWithSlots,
 } from "@/server/schedule/slots";
 import type { ToolDefinition } from "./client";
-import { wasOffered, type LastExchange } from "./confirmation";
-import { dayLabel, WEEKDAYS } from "./dates";
+import { wasAnswered, wasOffered, type LastExchange } from "./confirmation";
+import { dayLabel, describeBooking, WEEKDAYS } from "./dates";
+import { answerReminder, type Reminder } from "./reminder";
 
 /** The scope of the tools. The server fixes it, and the model never sees it. */
 export type ToolContext = {
   userId: string;
   /** The client of the conversation, the only one who gets a booking. */
   clientId: string;
+  conversationId: string;
   exchange: LastExchange;
+  /** The only appointment whose status the agent can change. */
+  reminder: Reminder | null;
   now: Date;
 };
 
@@ -39,8 +43,8 @@ export type ToolOutcome = {
   ok: boolean;
   /** For the model. */
   content: string;
-  /** What was booked, to tell the client. */
-  booked?: string;
+  /** What changed in the schedule, to tell the client. */
+  change?: string;
   handoff?: HandoffReason;
 };
 
@@ -85,6 +89,7 @@ const HANDOFF_REASONS = [
   "unknown",
   "human",
 ] as const satisfies HandoffReason[];
+const answerInput = z.object({ status: z.enum(["confirmed", "cancelled"]) });
 const handoffInput = z.object({ motivo: z.enum(HANDOFF_REASONS) });
 
 const BOOK_ERRORS: Record<BookError, string> = {
@@ -217,8 +222,7 @@ async function bookSlot(
   if (!professional) return refuse(BOOK_ERRORS.NOT_QUALIFIED);
   if (isTooFar(date, now)) return refuse(BOOK_ERRORS.OUTSIDE_HOURS);
 
-  const summary = `${procedure.name}, ${dayLabel(date)}, às ${time}, com ${professional.name}`;
-  const offered = wasOffered(exchange, {
+  const choice = {
     procedure: procedure.name,
     professional: professional.name,
     otherProfessionals: able
@@ -226,7 +230,9 @@ async function bookSlot(
       .map(({ name }) => name),
     date,
     time,
-  });
+  };
+  const summary = describeBooking(choice);
+  const offered = wasOffered(exchange, choice);
   if (!offered) {
     return refuse(
       `Nada foi agendado: falta a confirmação. Se o horário estiver livre, pergunte exatamente: "Posso agendar ${summary}?" e espere a resposta.`,
@@ -245,8 +251,40 @@ async function bookSlot(
     now,
   );
   if (!result.ok) return refuse(BOOK_ERRORS[result.error]);
-  return { ...done({ agendado: summary }), booked: summary };
+  return { ...done({ agendado: summary }), change: `Agendado: ${summary}` };
 }
+
+async function answerConfirmation(
+  { userId, conversationId, exchange, reminder, now }: ToolContext,
+  { status }: z.infer<typeof answerInput>,
+): Promise<ToolOutcome> {
+  if (!reminder) return refuse("Nenhum horário aguarda confirmação.");
+  const { summary } = reminder;
+  const isYes = status === "confirmed";
+  if (!wasAnswered(exchange, reminder, status)) {
+    return refuse(
+      `Nada mudou: falta uma resposta clara. Pergunte exatamente: "Posso ${isYes ? "confirmar" : "cancelar"} ${summary}?" e espere a resposta.`,
+    );
+  }
+  if (!(await answerReminder(userId, conversationId, reminder, status, now))) {
+    return refuse("Nada mudou: esse horário não aguarda mais confirmação.");
+  }
+  return isYes
+    ? { ...done({ confirmado: summary }), change: `Confirmado: ${summary}` }
+    : {
+        ...done({ cancelado: summary }),
+        change: `Cancelado: ${summary}`,
+        // The reception offers another time.
+        handoff: "reschedule",
+      };
+}
+
+/** The clear answer to the reminder, if the client gave one. */
+export const clearAnswer = ({ exchange, reminder }: ToolContext) =>
+  reminder &&
+  answerInput.shape.status.options.find((status) =>
+    wasAnswered(exchange, reminder, status),
+  );
 
 type Tool = {
   definition: ToolDefinition;
@@ -280,6 +318,14 @@ function tool<T extends z.ZodType>(
     },
   };
 }
+
+const ANSWER_TOOL = tool(
+  "responder_confirmacao",
+  "Registra a resposta da pessoa ao lembrete que aguarda confirmação. confirmed: ela confirmou. cancelled: ela disse que não vai ou aceitou cancelar. Se a resposta não for clara, não use: pergunte de novo.",
+  { status: { type: "string", enum: ["confirmed", "cancelled"] } },
+  answerInput,
+  answerConfirmation,
+);
 
 const TOOLS: Tool[] = [
   tool(
@@ -330,9 +376,15 @@ const TOOLS: Tool[] = [
   ),
 ];
 
-export const TOOL_DEFINITIONS = TOOLS.map(({ definition }) => definition);
+/** The model only sees `responder_confirmacao` when a reminder has no answer. */
+export const toolDefinitions = ({ reminder }: Pick<ToolContext, "reminder">) =>
+  (reminder ? [...TOOLS, ANSWER_TOOL] : TOOLS).map(
+    ({ definition }) => definition,
+  );
 
-const byName = new Map(TOOLS.map((item) => [item.definition.name, item]));
+const byName = new Map(
+  [...TOOLS, ANSWER_TOOL].map((item) => [item.definition.name, item]),
+);
 
 /** The name of a known tool, or a fixed word: the model can write any name. */
 export const toolName = (name: string) => (byName.has(name) ? name : "unknown");
