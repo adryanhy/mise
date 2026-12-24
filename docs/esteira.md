@@ -39,11 +39,19 @@ Um push novo, ou reabrir o PR, deixa `team-gate` vermelho e retira `qa-ok`, `sec
 
 ## Dependabot
 
-Versões patch e minor: o Sec revisa, e o PR precisa das mesmas etiquetas `qa-ok` e `cto-ok`. Major segue o fluxo normal.
+- Todo PR do Dependabot exige `sec-ok`, mesmo sem `sec-required`, além de `qa-ok` e `cto-ok`.
+- Versões patch e minor entram por essa revisão. Major segue o fluxo normal.
+- **Atualização do PR:** o GitHub pode dar ao Dependabot um token só de leitura. Nesse caso, `remove-old-approvals` falha e as etiquetas antigas ficam. Depois, qualquer etiqueta nova deixaria `team-gate` verde com aprovações do código anterior. Se esse job falhar, retire à mão `qa-ok`, `sec-ok` e `cto-ok`.
+
+PR de fork também não consegue retirar etiquetas, mas nunca passa em `team-gate`.
+
+## Antes do merge
+
+O CTO confere, em todo PR, se `qa-ok`, `cto-ok` e, quando exigida, `sec-ok` ainda estão lá e se foram colocadas depois do último commit.
 
 ## Limites do portão
 
 - As etiquetas são um combinado, não um bloqueio técnico: quem escreve no repositório consegue colocar qualquer uma.
 - `team-gate` só impede o merge se as regras da `main` o exigirem. Em repositório privado, o plano gratuito do GitHub não aplica essas regras. Nesse caso, o CTO confere os checks antes do merge.
 - O GitHub usa a versão do workflow que está no próprio PR. Um PR que altera `team-gate.yml` altera também a verificação dele, por isso leva `precisa-dono`.
-- Uma etiqueta colocada logo depois de um push, antes de as antigas saírem, pode deixar `team-gate` verde com aprovações velhas. Antes do merge, o CTO confere se as etiquetas ainda estão no PR e se as aprovações são do último commit.
+- Uma etiqueta colocada logo depois de um push, antes de as antigas saírem, pode deixar `team-gate` verde com aprovações velhas. Por isso existe a conferência em "Antes do merge".

@@ -28,7 +28,10 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           QA_OK: ${{ contains(github.event.pull_request.labels.*.name, 'qa-ok') }}
           CTO_OK: ${{ contains(github.event.pull_request.labels.*.name, 'cto-ok') }}
-          SEC_REQUIRED: ${{ contains(github.event.pull_request.labels.*.name, 'sec-required') }}
+          # Dependabot does not label its pull requests with sec-required.
+          SEC_REQUIRED: >-
+            ${{ contains(github.event.pull_request.labels.*.name, 'sec-required')
+            || github.event.pull_request.user.login == 'dependabot[bot]' }}
           SEC_OK: ${{ contains(github.event.pull_request.labels.*.name, 'sec-ok') }}
           PRECISA_DONO: ${{ contains(github.event.pull_request.labels.*.name, 'precisa-dono') }}
           DONO_OK: ${{ contains(github.event.pull_request.labels.*.name, 'dono-ok') }}
@@ -58,7 +61,7 @@ jobs:
           echo "Every approval is present."
 
   # Approvals are for one version of the code. Its own job, because only it can
-  # write. In a fork the token cannot write: this fails, and so does the gate.
+  # write. The gate refuses forks, where the token cannot write.
   remove-old-approvals:
     if: github.event.action == 'synchronize' || github.event.action == 'reopened'
     runs-on: ubuntu-latest
