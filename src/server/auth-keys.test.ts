@@ -22,7 +22,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgresql://user:pass@127.0.0.1/db");
-  vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55421");
+  vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:25421");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_example");
   vi.stubGlobal("fetch", fetchKeys.mockReset());
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -51,7 +51,7 @@ describe("getAuthKeys", () => {
     expect(await kids()).toEqual(["b"]);
     expect(fetchKeys).toHaveBeenCalledTimes(2);
     expect(String(fetchKeys.mock.calls[0]?.[0])).toBe(
-      "http://127.0.0.1:55421/auth/v1/.well-known/jwks.json",
+      "http://127.0.0.1:25421/auth/v1/.well-known/jwks.json",
     );
   });
 

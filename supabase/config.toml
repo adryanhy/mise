@@ -4,11 +4,11 @@ project_id = "mise"
 
 [api]
 enabled = false
-port = 55421
+port = 25421
 
 [db]
-port = 55422
-shadow_port = 55420
+port = 25422
+shadow_port = 25420
 major_version = 17
 
 [db.migrations]
@@ -59,7 +59,7 @@ enabled = false
 # Caixa de e-mail local. Nenhuma mensagem sai desta máquina.
 [local_smtp]
 enabled = true
-port = 55424
+port = 25424
 
 [storage]
 enabled = false

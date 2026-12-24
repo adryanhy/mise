@@ -7,7 +7,7 @@ const SITE = "https://mise.example.com";
 beforeEach(() => {
   vi.stubEnv("APP_URL", SITE);
   vi.stubEnv("DATABASE_URL", "postgresql://user:pass@127.0.0.1/db");
-  vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55421");
+  vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:25421");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_example");
 });
 

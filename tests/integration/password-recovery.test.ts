@@ -21,12 +21,12 @@ import { startAuthGateway } from "./auth-gateway";
 const REQUEST = "/api/auth/recuperar-senha";
 const RESET = "/api/auth/nova-senha";
 const ROUNDS = 8;
-const MAILBOX = "http://127.0.0.1:55424/api/v1";
+const MAILBOX = "http://127.0.0.1:25424/api/v1";
 
 /** The database of the local Auth server, only to make a link older. */
 const authDb = new PrismaClient({
   adapter: new PrismaPg({
-    connectionString: "postgresql://postgres:postgres@127.0.0.1:55422/postgres",
+    connectionString: "postgresql://postgres:postgres@127.0.0.1:25422/postgres",
   }),
 });
 

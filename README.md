@@ -53,9 +53,9 @@ Se o seu `.env` é de uma versão anterior, copie de novo o `.env.example`.
 
 O banco local usa a porta `55432`, só em `127.0.0.1`, para não disputar com outro PostgreSQL da máquina. Para parar, use `docker compose down`. Com `-v`, os dados locais também são apagados.
 
-O Supabase local roda separado desse banco e só cuida do login. Ele usa as portas `55421`, `55422` e `55424` e para com `npm run auth:stop`. O Supabase abre essas portas para a rede da máquina, com chaves padrão conhecidas: use só dados de exemplo e pare o serviço quando não estiver usando.
+O Supabase local roda separado desse banco e só cuida do login. Ele usa as portas `25421`, `25422` e `25424` e para com `npm run auth:stop`. O Supabase abre essas portas para a rede da máquina, com chaves padrão conhecidas: use só dados de exemplo e pare o serviço quando não estiver usando.
 
-Os e-mails locais não saem da máquina: abra http://localhost:55424 para ler. O link de recuperação de senha aponta para http://localhost:3000. Se o Supabase local já estava em execução antes de uma mudança em `supabase/`, pare e suba de novo.
+Os e-mails locais não saem da máquina: abra http://localhost:25424 para ler. O link de recuperação de senha aponta para http://localhost:3000. Se o Supabase local já estava em execução antes de uma mudança em `supabase/`, pare e suba de novo.
 
 ## Como testar
 
