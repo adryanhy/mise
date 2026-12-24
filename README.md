@@ -111,6 +111,7 @@ O build não precisa de banco nem de segredos.
 
 - Datas e horas de negócio seguem `America/Sao_Paulo`, em `src/lib/business-date.ts`. O relógio entra como parâmetro, para testar viradas de dia sem depender do fuso do servidor.
 - Cada dia da semana tem início e fim. Dia sem os dois fica fechado.
+- Feriado nacional conta como dia fechado. A lista fica em `src/lib/holidays.ts`, com 2026 e 2027: inclua cada ano novo antes de ele começar.
 - `src/server/schedule/availability.ts` diz se uma data e uma hora estão dentro do horário e ainda não passaram. Não lê o banco nem o relógio.
 - As gravações de horários usam a trava da loja (`src/server/store/lock.ts`).
 - A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário.
@@ -123,6 +124,8 @@ O build não precisa de banco nem de segredos.
 - A trava de horário usa a extensão `btree_gist` do PostgreSQL, criada pela migração no schema `extensions`.
 - A aplicação lê tudo da própria loja, mas só grava clientes, atendimentos, conversas, mensagens e o preço do procedimento. Ela não apaga nada.
 - As leituras ficam em `src/server/clinic/catalog.ts` e só devolvem o que está ativo.
+- `src/server/schedule/slots.ts` calcula os horários livres por procedimento e profissional, os próximos dias com vaga e os dias em que a clínica abre.
+- `src/server/schedule/book.ts` grava o atendimento e muda o status. Ele confere de novo o horário com a trava da loja: de duas marcações ao mesmo tempo, uma recebe `SLOT_TAKEN`. Só aceita horários que `freeSlots` oferece.
 
 ## Textos por segmento
 
