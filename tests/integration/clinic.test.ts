@@ -63,7 +63,9 @@ beforeAll(async () => {
   admin = createLocalAdminClient();
   for (const { id, userId, name } of [storeA, storeB]) {
     await admin.store.create({
-      data: { id, name, members: { create: { userId } } },
+      // The catalog can only be created and deleted in a demo store. The tests
+      // of a normal store are in demo.test.ts.
+      data: { id, name, isDemo: true, members: { create: { userId } } },
     });
   }
 });

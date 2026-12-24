@@ -144,8 +144,8 @@ async function createExample(tx: Tx, storeId: string, now: Date) {
 
 /**
  * Deletes everything of the store of the user, except the store and its members,
- * and creates the example again. All or nothing. `userId` always comes from
- * `requireUser`.
+ * and creates the example again. All or nothing. Only for a store marked as a
+ * demo, which the database also checks. `userId` always comes from `requireUser`.
  */
 export async function resetStore(
   userId: string,
@@ -155,17 +155,22 @@ export async function resetStore(
   if (!getEnv().DEMO_MODE) return { ok: false, error: "DISABLED" };
 
   try {
-    await withUserStore(
+    return await withUserStore(
       userId,
-      async (tx, storeId) => {
+      async (tx, storeId): Promise<ResetDemoResult> => {
         await lockStore(tx, storeId);
+        const { isDemo } = await tx.store.findUniqueOrThrow({
+          where: { id: storeId },
+          select: { isDemo: true },
+        });
+        if (!isDemo) return { ok: false, error: "DISABLED" };
         await clearStore(tx, storeId);
         await restoreClinic(tx, storeId, now);
         await createExample(tx, storeId, now);
+        return { ok: true };
       },
       { timeout: 15_000 },
     );
-    return { ok: true };
   } catch (error) {
     // Only the name: the message can have data of the store.
     const reason = error instanceof Error ? error.name : "unknown";

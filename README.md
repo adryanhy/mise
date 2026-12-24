@@ -131,7 +131,9 @@ O build não precisa de banco nem de segredos.
 ## Recomeçar demo
 
 - A ação `resetDemo`, em `src/app/(panel)/demo-actions.ts`, apaga os dados da loja do usuário e recria o exemplo de `src/server/demo/seed-estetica.ts`, numa transação só: se algo falhar, nada muda. A loja e o acesso do usuário continuam.
-- Só funciona com `DEMO_MODE="true"`. Sem isso, responde `DISABLED` e não apaga nada. Com isso, qualquer usuário pode apagar todos os dados da própria loja: nunca ligue onde houver dado real de clientes.
+- Só funciona com `DEMO_MODE="true"` e numa loja marcada com `store.is_demo`. Sem um dos dois, responde `DISABLED` e não apaga nada.
+- O banco também confere: sem `is_demo`, a aplicação não apaga nada nem cria catálogo, mesmo com `DEMO_MODE` ligado. A aplicação não consegue mudar essa marca. `npm run db:seed` marca as lojas de exemplo locais; em produção, o passo manual está em [docs/deploy.md](docs/deploy.md#ligar-a-demonstração).
+- Nunca marque uma loja com dado real de clientes: qualquer usuário dela pode apagar tudo.
 - A agenda é relativa a hoje. Em dia fechado, os exemplos de hoje vão para o próximo dia aberto. Uma falta só existe num horário que passou: antes das 9h e em dia fechado, ela vai para o último dia aberto.
 
 ## Textos por segmento

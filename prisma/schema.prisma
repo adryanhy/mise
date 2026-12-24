@@ -25,6 +25,8 @@ model Store {
   phone             String?
   /// Minutes between two possible starts.
   slotStepMin       Int            @default(30) @map("slot_step_min")
+  /// Only a demo store can be erased. The app cannot write it: an administrator does.
+  isDemo            Boolean        @default(false) @map("is_demo")
   members           StoreMember[]
   weekdays          StoreWeekday[]
   professionals     Professional[]

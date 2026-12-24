@@ -14,16 +14,16 @@ A publicação pelo Git fica desligada em `vercel.json`. Não use o botão "Impo
 
 ## O que fica onde
 
-| Onde                               | Nome                       | Tipo               | Valor                                                                                                                                                                                                 |
-| ---------------------------------- | -------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub, Environment `production`   | `VERCEL_TOKEN`             | Segredo            | Token da Vercel, só do time do projeto, com validade                                                                                                                                                  |
-| GitHub, Environment `production`   | `DATABASE_MIGRATION_URL`   | Segredo            | Endereço "Session pooler" do Supabase (porta 5432), usuário `postgres.<ref>`, com `?schema=app` no final                                                                                              |
-| GitHub, Environment `production`   | `VERCEL_SCOPE`             | Variável           | Identificador (slug) do time da Vercel                                                                                                                                                                |
-| Vercel, projeto `mise`, Production | `APP_URL`                  | Variável           | Endereço público do site, com `https` e sem barra no final. Não marque como Sensitive: o workflow precisa ler                                                                                         |
-| Vercel, projeto `mise`, Production | `DATABASE_URL`             | Variável Sensitive | Endereço "Transaction pooler" do Supabase (porta 6543), usuário `app_runtime.<ref>`, com `?schema=app`                                                                                                |
-| Vercel, projeto `mise`, Production | `SUPABASE_URL`             | Variável           | `https://<ref>.supabase.co`                                                                                                                                                                           |
-| Vercel, projeto `mise`, Production | `SUPABASE_PUBLISHABLE_KEY` | Variável           | Chave publicável (`sb_publishable_...`). Nunca a chave secreta                                                                                                                                        |
-| Vercel, projeto `mise`, Production | `DEMO_MODE`                | Variável           | Opcional. `true` libera o "Recomeçar demo", que apaga os dados da loja. Só enquanto não houver dado real de clientes. Com outro valor além de `true` e `false`, o site publica, mas responde com erro |
+| Onde                               | Nome                       | Tipo               | Valor                                                                                                                                                                                                          |
+| ---------------------------------- | -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub, Environment `production`   | `VERCEL_TOKEN`             | Segredo            | Token da Vercel, só do time do projeto, com validade                                                                                                                                                           |
+| GitHub, Environment `production`   | `DATABASE_MIGRATION_URL`   | Segredo            | Endereço "Session pooler" do Supabase (porta 5432), usuário `postgres.<ref>`, com `?schema=app` no final                                                                                                       |
+| GitHub, Environment `production`   | `VERCEL_SCOPE`             | Variável           | Identificador (slug) do time da Vercel                                                                                                                                                                         |
+| Vercel, projeto `mise`, Production | `APP_URL`                  | Variável           | Endereço público do site, com `https` e sem barra no final. Não marque como Sensitive: o workflow precisa ler                                                                                                  |
+| Vercel, projeto `mise`, Production | `DATABASE_URL`             | Variável Sensitive | Endereço "Transaction pooler" do Supabase (porta 6543), usuário `app_runtime.<ref>`, com `?schema=app`                                                                                                         |
+| Vercel, projeto `mise`, Production | `SUPABASE_URL`             | Variável           | `https://<ref>.supabase.co`                                                                                                                                                                                    |
+| Vercel, projeto `mise`, Production | `SUPABASE_PUBLISHABLE_KEY` | Variável           | Chave publicável (`sb_publishable_...`). Nunca a chave secreta                                                                                                                                                 |
+| Vercel, projeto `mise`, Production | `DEMO_MODE`                | Variável           | Opcional. `true` libera o "Recomeçar demo", que apaga os dados da loja. Só vale para a loja marcada em "Ligar a demonstração". Com outro valor além de `true` e `false`, o site publica, mas responde com erro |
 
 - `DATABASE_MIGRATION_URL` existe só no GitHub. Nunca vai para a Vercel.
 - A aplicação conecta só como `app_runtime`.
@@ -64,6 +64,22 @@ Só dados de exemplo. Nenhuma conta de vendedora real é criada antes da MISE-01
    INSERT INTO app.store_member (user_id, store_id)
    SELECT '<id do usuário>'::uuid, id FROM new_store;
    ```
+
+### Ligar a demonstração
+
+Na hora da demonstração, e só numa loja sem dado real de clientes: o "Recomeçar demo" apaga tudo dela.
+
+1. **Dono, Supabase:** no SQL Editor, marque a loja de exemplo pelo usuário dela. O resultado precisa ter exatamente uma linha, com o nome da loja de exemplo:
+
+   ```sql
+   UPDATE app.store SET is_demo = true
+   WHERE id = (SELECT store_id FROM app.store_member WHERE user_id = '<id do usuário>'::uuid)
+   RETURNING id, name;
+   ```
+
+2. **Dono, Vercel:** crie `DEMO_MODE` com o valor `true` em Production e publique de novo.
+
+Para desligar, rode o mesmo comando com `is_demo = false` e apague `DEMO_MODE`.
 
 ## Publicar de novo
 
