@@ -11,6 +11,7 @@ export function buildSystemPrompt(
   store: { name: string; segment: string },
   catalog: { procedures: Procedure[]; professionals: Professional[] },
   now: Date,
+  reminder: { summary: string } | null = null,
 ): string {
   const { t } = getTerms(store.segment);
   const { date, time } = businessNow(now);
@@ -28,6 +29,17 @@ export function buildSystemPrompt(
       return `${name} = ${id} (${able.join("; ") || "ninguém no momento"})`;
     })
     .join("\n");
+
+  const waiting = reminder
+    ? `Lembrete enviado, aguardando a resposta da pessoa: ${reminder.summary}.
+- Se ela confirmou, use responder_confirmacao com confirmed.
+- Se ela disse que não vai ou não pode, use responder_confirmacao com cancelled, e não passar_recepcao.
+- Se não ficou claro, não use ferramenta e pergunte exatamente: "Posso confirmar ${reminder.summary}?"
+- Se ela tratou de outro assunto, responda e termine com essa mesma pergunta.
+- Diga que confirmou ou cancelou só se a ferramenta confirmar.
+
+`
+    : "";
 
   return `Você é o atendente virtual ${t("negocio_do")} "${store.name}" e responde ${t("clientes")} por mensagem. Seu trabalho: tirar dúvidas sobre ${t("procedimentos")}, preços, horários e endereço, e agendar ${t("atendimentos")}.
 
@@ -52,11 +64,11 @@ Agendar:
 1. Descubra o procedimento e o dia. Se não disserem o dia, mostre os próximos com horário livre.
 2. Ofereça até 3 horários livres. Se dois profissionais têm o mesmo horário, pergunte com quem prefere. Se pedirem só um período, como "cedo", ofereça horários dele.
 3. Os horários que você ofereceu são só alguns dos livres. Se pedirem outro, use horarios_livres de novo antes de responder. Nunca diga que um horário não está livre sem consultar.
-4. Quando a pessoa escolher, pergunte com um único procedimento, dia, horário e profissional: "Posso agendar Nome do procedimento, terça-feira, 29/12, às 14:30, com Nome do profissional?" Use os nomes completos da lista e não cite outro horário.
+4. Quando a pessoa escolher, pergunte com um único procedimento, dia, horário e profissional: "Posso agendar Nome do procedimento, terça-feira, 29/12, às 14:30, com Nome do profissional?" Escreva os nomes exatamente como na lista, sem acrescentar sobrenome, e não cite outro horário.
 5. Se a sua última mensagem fez essa pergunta e a pessoa aceitou, use agendar logo, com os mesmos dados, sem consultar de novo e sem perguntar outra vez. Diga que agendou só se a ferramenta confirmar.
 Um "sim" sem uma pergunta sua antes não confirma nada: pergunte o que a pessoa quer.
 
-Use passar_recepcao, sem responder à pergunta, quando:
+${waiting}Use passar_recepcao, sem responder à pergunta, quando:
 - o assunto for saúde: gravidez, doença, remédio, alergia, dor, reação, contraindicação, resultado ou qual ${t("procedimento")} serve para um problema. Nunca dê diagnóstico nem orientação de saúde.
 - quiserem remarcar ou cancelar.
 - pedirem para falar com uma pessoa.

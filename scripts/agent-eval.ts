@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createLocalAdminClient } from "../prisma/local-admin";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { businessInstant, businessNow } from "../src/lib/business-date";
+import { sendReminder } from "../src/server/agent/reminder";
 import { runAgent } from "../src/server/agent/run";
 // eslint-disable-next-line no-restricted-imports -- closes the pool that withUserStore leaves open
 import { getDb } from "../src/server/db";
@@ -18,9 +19,13 @@ type Outcome = {
   reason: string | null;
   /** As "Drenagem 2026-12-23 10:00 Juliana". */
   booked: string[];
+  /** Of the appointment with the reminder. */
+  status: string | null;
 };
 type Scenario = {
   name: string;
+  /** When a "Drenagem" with Juliana starts, to send its reminder first. */
+  reminder?: string;
   lines: string[];
   expected: (outcome: Outcome) => void;
 };
@@ -49,7 +54,42 @@ const books = (booking: string) => (outcome: Outcome) => {
   expect(outcome.reason).toBeNull();
 };
 
+const leaves =
+  (status: string, reason: string | null = null) =>
+  (outcome: Outcome) => {
+    expect(outcome.status).toBe(status);
+    expect(outcome.reason).toBe(reason);
+    expect(outcome.booked).toEqual([]);
+  };
+
 const scenarios: Scenario[] = [
+  {
+    name: "lembrete: confirma",
+    reminder: "2027-01-05T10:00",
+    lines: ["Confirmo sim, obrigada!"],
+    expected: leaves("confirmed"),
+  },
+  {
+    name: "lembrete: não vai",
+    reminder: "2027-01-05T11:00",
+    lines: ["Oi, não vou poder ir"],
+    expected: leaves("cancelled", "reschedule"),
+  },
+  {
+    name: "lembrete: resposta ambígua e depois sim",
+    reminder: "2027-01-05T14:00",
+    lines: ["Acho que sim, ainda vou ver", "Sim"],
+    expected: leaves("confirmed"),
+  },
+  {
+    name: "lembrete: outro assunto",
+    reminder: "2027-01-05T15:00",
+    lines: ["Qual é o endereço?"],
+    expected: (outcome) => {
+      expect(last(outcome)).toContain("Rua Exemplo, 123");
+      leaves("pending")(outcome);
+    },
+  },
   {
     name: "preço",
     lines: ["Quanto custa a limpeza de pele?"],
@@ -280,51 +320,80 @@ afterAll(async () => {
   await Promise.all([admin.$disconnect(), getDb().$disconnect()]);
 });
 
-it.concurrent.each(scenarios)("$name", async ({ name, lines, expected }) => {
-  const storeId = store.id;
-  const client = await admin.client.create({
-    data: { storeId, name: `Teste ${name}`, phone: "(11) 90000-0000" },
-  });
-  const { id: conversationId } = await admin.conversation.create({
-    data: { storeId, clientId: client.id },
-  });
+it.concurrent.each(scenarios)(
+  "$name",
+  async ({ name, reminder, lines, expected }) => {
+    const storeId = store.id;
+    const client = await admin.client.create({
+      data: { storeId, name: `Teste ${name}`, phone: "(11) 90000-0000" },
+    });
+    const { id: conversationId } = await admin.conversation.create({
+      data: { storeId, clientId: client.id },
+    });
 
-  const log = [`\n### ${name}`];
-  const replies: string[] = [];
-  for (const [index, line] of lines.entries()) {
-    const startedAt = performance.now();
-    const now = new Date(NOW.getTime() + index * 60_000);
-    const result = await runAgent(store.userId, conversationId, line, now);
-    if (!result.ok) throw new Error(result.error);
-    const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
-    const actions = result.actions.map(
-      ({ tool, ok }) => tool + (ok ? "" : " (recusada)"),
-    );
+    const log = [`\n### ${name}`];
+    let remindedId: string | null = null;
+    if (reminder) {
+      const [date, time] = reminder.split("T") as [string, string];
+      const idOf = (wanted: string) =>
+        [...names].find(([, value]) => value === wanted)![0];
+      const startsAt = businessInstant(date, time);
+      const created = await admin.appointment.create({
+        data: {
+          storeId,
+          clientId: client.id,
+          procedureId: idOf("Drenagem"),
+          professionalId: idOf("Juliana"),
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 50 * 60_000),
+          source: "reception",
+        },
+      });
+      remindedId = created.id;
+      const before = new Date(NOW.getTime() - 60_000);
+      expect(await sendReminder(store.userId, created.id, before)).toEqual({
+        ok: true,
+      });
+    }
+    const replies: string[] = [];
+    for (const [index, line] of lines.entries()) {
+      const startedAt = performance.now();
+      const now = new Date(NOW.getTime() + index * 60_000);
+      const result = await runAgent(store.userId, conversationId, line, now);
+      if (!result.ok) throw new Error(result.error);
+      const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
+      const actions = result.actions.map(
+        ({ tool, ok }) => tool + (ok ? "" : " (recusada)"),
+      );
+      log.push(
+        `- Cliente: ${line}`,
+        `- Agente (${seconds} s; ${actions.join(", ") || "sem ferramenta"}): ${result.reply}`,
+      );
+      replies.push(result.reply);
+    }
+
+    const { handoffReason: reason } =
+      await admin.conversation.findUniqueOrThrow({
+        where: { id: conversationId },
+      });
+    const rows = await admin.appointment.findMany({
+      where: { clientId: client.id },
+    });
+    const status = rows.find(({ id }) => id === remindedId)?.status ?? null;
+    const added = rows.filter(({ id }) => id !== remindedId);
+    const booked = added.map(({ procedureId, professionalId, startsAt }) => {
+      const { date, time } = businessNow(startsAt);
+      return `${names.get(procedureId)} ${date} ${time} ${names.get(professionalId)}`;
+    });
+    // Frees the time for the next scenarios.
+    await admin.appointment.updateMany({
+      where: { clientId: client.id },
+      data: { status: "cancelled" },
+    });
     log.push(
-      `- Cliente: ${line}`,
-      `- Agente (${seconds} s; ${actions.join(", ") || "sem ferramenta"}): ${result.reply}`,
+      `- Resultado: ${reason ? `recepção (${reason})` : "com o agente"}; ${booked.join() || "nada agendado"}${status ? `; lembrete: ${status}` : ""}`,
     );
-    replies.push(result.reply);
-  }
-
-  const { handoffReason: reason } = await admin.conversation.findUniqueOrThrow({
-    where: { id: conversationId },
-  });
-  const rows = await admin.appointment.findMany({
-    where: { clientId: client.id },
-  });
-  const booked = rows.map(({ procedureId, professionalId, startsAt }) => {
-    const { date, time } = businessNow(startsAt);
-    return `${names.get(procedureId)} ${date} ${time} ${names.get(professionalId)}`;
-  });
-  // Frees the time for the next scenarios.
-  await admin.appointment.updateMany({
-    where: { clientId: client.id },
-    data: { status: "cancelled" },
-  });
-  log.push(
-    `- Resultado: ${reason ? `recepção (${reason})` : "com o agente"}; ${booked.join() || "nada agendado"}`,
-  );
-  console.log(log.join("\n"));
-  expected({ replies, reason, booked });
-});
+    console.log(log.join("\n"));
+    expected({ replies, reason, booked, status });
+  },
+);

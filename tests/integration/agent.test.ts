@@ -10,11 +10,13 @@ import {
   vi,
 } from "vitest";
 import type {
+  AppointmentStatus,
   ConversationState,
   MessageAuthor,
   PrismaClient,
 } from "@/generated/prisma/client";
 import { businessInstant } from "@/lib/business-date";
+import { sendReminder } from "@/server/agent/reminder";
 import { runAgent } from "@/server/agent/run";
 // eslint-disable-next-line no-restricted-imports -- closes the pool that withUserStore leaves open
 import { getDb } from "@/server/db";
@@ -493,6 +495,360 @@ describe("agendar", () => {
     });
     expect(await send("sim")).toMatchObject({ reply: "", handedOff: true });
     expect(await bookings()).toEqual([]);
+  });
+});
+
+describe("reminder", () => {
+  const CONFIRM = OFFER.replace("agendar", "confirmar");
+  const REMINDER = `Olá! Passando para lembrar do seu horário. ${CONFIRM}`;
+  const OK = { ok: true };
+  const NOT_PENDING = { ok: false, error: "NOT_PENDING" };
+  const NOT_FOUND = { ok: false, error: "NOT_FOUND" };
+  const BEFORE = new Date(NOW.getTime() - 60_000);
+
+  async function appointment(
+    time = "10:00",
+    status: AppointmentStatus = "pending",
+  ) {
+    const startsAt = businessInstant("2026-12-29", time);
+    const { id } = await admin.appointment.create({
+      data: {
+        storeId: store.id,
+        clientId,
+        procedureId: idOf.get("Drenagem")!,
+        professionalId: idOf.get("Juliana")!,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 50 * 60_000),
+        source: "reception",
+        status,
+      },
+    });
+    return id;
+  }
+  const remind = (id: string, now = BEFORE) =>
+    sendReminder(store.userId, id, now);
+  async function reminded(time?: string) {
+    const id = await appointment(time);
+    expect(await remind(id)).toEqual(OK);
+    return id;
+  }
+  const statusOf = async (id: string) =>
+    (await admin.appointment.findUniqueOrThrow({ where: { id } })).status;
+  const answer = (status: string, extra: object = {}) => ({
+    name: "responder_confirmacao",
+    input: { status, ...extra },
+  });
+
+  describe("sendReminder", () => {
+    it("asks the client in the last conversation", async () => {
+      const id = await reminded();
+      expect(await messages()).toEqual([["agent", REMINDER]]);
+      expect(await conversation()).toMatchObject({
+        state: "agent",
+        lastMessageAt: BEFORE,
+      });
+      expect(await bookings()).toMatchObject([
+        { id, status: "pending", reminderSentAt: BEFORE },
+      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("creates a conversation when there is none", async () => {
+      await admin.conversation.delete({ where: { id: conversationId } });
+      await reminded();
+      const all = await admin.conversation.findMany({
+        where: { clientId },
+        include: { messages: true },
+      });
+      expect(all).toMatchObject([
+        { state: "agent", messages: [{ author: "agent", body: REMINDER }] },
+      ]);
+    });
+
+    it("does not write twice, not even with two calls at once", async () => {
+      const id = await appointment();
+      expect(await Promise.all([remind(id), remind(id)])).toEqual([OK, OK]);
+      expect(await remind(id, NOW)).toEqual(OK);
+      expect(await messages()).toHaveLength(1);
+    });
+
+    it.each(["confirmed", "cancelled", "missed"] as const)(
+      "refuses a %s appointment",
+      async (status) => {
+        expect(await remind(await appointment("10:00", status))).toEqual(
+          NOT_PENDING,
+        );
+        expect(await messages()).toEqual([]);
+      },
+    );
+
+    it("refuses an appointment that has started", async () => {
+      const id = await appointment();
+      const start = businessInstant("2026-12-29", "10:00");
+      expect(await remind(id, start)).toEqual(NOT_PENDING);
+      expect(await messages()).toEqual([]);
+    });
+
+    it("does not find an appointment of another store", async () => {
+      const id = await appointment();
+      expect(await sendReminder(other.userId, id, NOW)).toEqual(NOT_FOUND);
+      expect(await remind(randomUUID())).toEqual(NOT_FOUND);
+      expect(await remind("x")).toEqual(NOT_FOUND);
+      expect(await messages()).toEqual([]);
+    });
+  });
+
+  it("confirms", async () => {
+    const id = await reminded();
+    script(use(answer("confirmed")), text("Confirmado! Até lá."));
+    expect(await send("Confirmo")).toEqual({
+      ok: true,
+      reply: "Confirmado! Até lá.",
+      actions: [{ tool: "responder_confirmacao", ok: true }],
+      handedOff: false,
+    });
+    expect(await statusOf(id)).toBe("confirmed");
+    expect(await conversation()).toMatchObject({ state: "agent" });
+    expect(bodies()[0]!.system).toContain(CONFIRM);
+  });
+
+  it("cancels and calls the reception to offer another time", async () => {
+    const id = await reminded();
+    script(use(answer("cancelled")));
+    expect(await send("Não vou poder ir")).toEqual({
+      ok: true,
+      reply: `Cancelado: Drenagem, terça-feira, 29/12, às 10:00, com Juliana. ${TRANSFER}`,
+      actions: [{ tool: "responder_confirmacao", ok: true }],
+      handedOff: true,
+    });
+    expect(await statusOf(id)).toBe("cancelled");
+    expect(await conversation()).toMatchObject({
+      state: "needs_reception",
+      handoffReason: "reschedule",
+    });
+  });
+
+  it.each([
+    ["confirmed", "acho que sim"],
+    ["confirmed", "não"],
+    ["cancelled", "não"],
+    ["cancelled", "não vou cancelar"],
+    ["missed", "não"],
+  ])("does not set %s after %j", async (status, message) => {
+    const id = await reminded();
+    script(use(answer(status)), text(CONFIRM));
+    expect(await send(message)).toMatchObject({
+      reply: CONFIRM,
+      actions: [{ tool: "responder_confirmacao", ok: false }],
+      handedOff: false,
+    });
+    expect(await statusOf(id)).toBe("pending");
+  });
+
+  it("asks again and then accepts the answer", async () => {
+    const id = await reminded();
+    script(text(CONFIRM), use(answer("confirmed")), text("Confirmado!"));
+    await send("Talvez");
+    expect(await statusOf(id)).toBe("pending");
+    await send("sim", new Date(NOW.getTime() + 60_000));
+    expect(await statusOf(id)).toBe("confirmed");
+  });
+
+  it("changes only the last of two reminders, whatever the input", async () => {
+    const first = await appointment("10:00");
+    const second = await appointment("11:00");
+    expect(await remind(second, new Date(BEFORE.getTime() - 60_000))).toEqual(
+      OK,
+    );
+    expect(await remind(first)).toEqual(OK);
+    script(
+      use(answer("confirmed", { appointmentId: second, id: second })),
+      text("Confirmado!"),
+    );
+    await send("sim");
+    expect(await statusOf(first)).toBe("confirmed");
+    expect(await statusOf(second)).toBe("pending");
+
+    // The older one does not come back.
+    script(use(answer("confirmed")), text("Certo."));
+    expect(await send("sim", new Date(NOW.getTime() + 60_000))).toMatchObject({
+      actions: [{ ok: false }],
+    });
+    expect(await statusOf(second)).toBe("pending");
+  });
+
+  it.each(["cancelled", "confirmed", "missed"] as const)(
+    "has no tool when the appointment is already %s",
+    async (status) => {
+      const id = await reminded();
+      await admin.appointment.update({ where: { id }, data: { status } });
+      script(use(answer("confirmed")), text("Certo."));
+      expect(await send("sim")).toMatchObject({ actions: [{ ok: false }] });
+      const [{ system, tools }] = bodies() as [Body];
+      expect(tools.map(({ name }) => name)).not.toContain(
+        "responder_confirmacao",
+      );
+      expect(system).not.toContain("Lembrete enviado");
+      expect(await statusOf(id)).toBe(status);
+    },
+  );
+
+  it("has no tool for an appointment without a reminder", async () => {
+    const id = await appointment();
+    await say("agent", CONFIRM);
+    script(use(answer("confirmed")), text("Certo."));
+    expect(await send("sim")).toMatchObject({ actions: [{ ok: false }] });
+    expect(await statusOf(id)).toBe("pending");
+  });
+
+  it("keeps what the reception changed while the agent was thinking", async () => {
+    const id = await reminded();
+    script(async () => {
+      await admin.appointment.update({
+        where: { id },
+        data: { status: "cancelled" },
+      });
+      return use(answer("confirmed"))();
+    }, text("Certo."));
+    expect(await send("sim")).toMatchObject({
+      reply: TRANSFER,
+      handedOff: true,
+    });
+    expect(await statusOf(id)).toBe("cancelled");
+  });
+
+  it("does nothing after the reception took the conversation", async () => {
+    const id = await reminded();
+    await setState("with_reception");
+    expect(await send("sim")).toMatchObject({ reply: "", handedOff: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await statusOf(id)).toBe("pending");
+  });
+
+  it("does nothing when the reception takes it in the middle", async () => {
+    const id = await reminded();
+    script(async () => {
+      await setState("with_reception");
+      return use(answer("confirmed"))();
+    }, text("Confirmado!"));
+    expect(await send("sim")).toMatchObject({ reply: "", handedOff: true });
+    expect(await statusOf(id)).toBe("pending");
+  });
+
+  it.each([
+    ["sim", "confirmed", "Confirmado"],
+    ["não vou poder ir", "cancelled", "Cancelado"],
+  ])(
+    "saves the clear answer %j when the model forgets the tool",
+    async (message, status, word) => {
+      const id = await reminded();
+      script(text("Sua Drenagem está confirmada!"));
+      const result = await send(message);
+      expect(result).toMatchObject({
+        reply: expect.stringMatching(
+          new RegExp(
+            `^${word}: Drenagem, terça-feira, 29/12, às 10:00, com Juliana\\.`,
+          ),
+        ),
+        actions: [{ tool: "responder_confirmacao", ok: true }],
+        handedOff: status === "cancelled",
+      });
+      expect(await statusOf(id)).toBe(status);
+    },
+  );
+
+  it.each([
+    ["cancelled", "sim", "confirmed"],
+    ["confirmed", "não vou", "cancelled"],
+    ["missed", "não vou", "cancelled"],
+  ])(
+    "follows the client when the model says %s after %j",
+    async (wrong, message, status) => {
+      const id = await reminded();
+      script(use(answer(wrong)), text("Certo."));
+      expect(await send(message)).toMatchObject({
+        actions: [{ ok: false }, { ok: true }],
+      });
+      expect(await statusOf(id)).toBe(status);
+    },
+  );
+
+  it("cancels when the model only calls the reception", async () => {
+    const id = await reminded();
+    script(use({ name: "passar_recepcao", input: { motivo: "reschedule" } }));
+    expect(await send("não vou")).toMatchObject({
+      reply: expect.stringMatching(/^Cancelado: Drenagem/),
+      handedOff: true,
+    });
+    expect(await statusOf(id)).toBe("cancelled");
+  });
+
+  it("never says that it is confirmed when it is not", async () => {
+    const id = await reminded();
+    script(text("Que bom! Sua Drenagem está confirmada."));
+    expect(await send("acho que sim")).toMatchObject({
+      reply: CONFIRM,
+      actions: [],
+    });
+    expect(await statusOf(id)).toBe("pending");
+  });
+
+  it("makes one change for each message", async () => {
+    const id = await reminded();
+    script(use(answer("confirmed"), answer("cancelled")), text("Confirmado!"));
+    expect(await send("sim")).toMatchObject({
+      actions: [{ ok: true }, { ok: false }],
+      handedOff: false,
+    });
+    expect(await statusOf(id)).toBe("confirmed");
+  });
+
+  it("tells the client what changed when the answer fails after it", async () => {
+    await reminded();
+    script(use(answer("confirmed")), () => new Response("", { status: 529 }));
+    expect(await send("sim")).toMatchObject({
+      reply: `Confirmado: Drenagem, terça-feira, 29/12, às 10:00, com Juliana. ${TRANSFER}`,
+      handedOff: true,
+    });
+  });
+
+  it("can ask about a professional who left the catalog", async () => {
+    await reminded();
+    const where = { id: idOf.get("Juliana")! };
+    await admin.professional.update({ where, data: { active: false } });
+    script(text(CONFIRM));
+    try {
+      expect(await send("Talvez")).toMatchObject({ reply: CONFIRM });
+    } finally {
+      await admin.professional.update({ where, data: { active: true } });
+    }
+  });
+});
+
+describe("names in the answer", () => {
+  it("takes away a surname that the catalog does not have", async () => {
+    script(text(OFFER.replace("Juliana", "Juliana Silva")));
+    expect(await send("Dia 29 às 10h")).toMatchObject({ reply: OFFER });
+    expect((await messages()).at(-1)).toEqual(["agent", OFFER]);
+  });
+
+  it.each([
+    "Vou falar com a Equipe para você.",
+    "Um momento, com a Recepção.",
+    "Você pode tirar isso com a Clínica.",
+    "Fale com a Recepção, com a Equipe ou com a Clínica das 9:00 às 19:00.",
+  ])("does not take %j for a person", async (reply) => {
+    script(text(reply));
+    expect(await send("Oi")).toMatchObject({ reply, handedOff: false });
+  });
+
+  it("calls the reception for a professional who does not exist", async () => {
+    script(text("Tenho 10:00 com a Dra. Fernanda."));
+    expect(await send("Tem horário?")).toMatchObject({
+      reply: TRANSFER,
+      handedOff: true,
+    });
+    expect(logged.mock.calls).toEqual([["Agent failed: unknown_name"]]);
   });
 });
 

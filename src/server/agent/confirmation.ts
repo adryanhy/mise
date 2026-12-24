@@ -1,7 +1,7 @@
 import "server-only";
 import { dayLabel } from "./dates";
 
-/** What the agent and the client wrote just before a booking. */
+/** What the agent and the client wrote just before an action. */
 export type LastExchange = {
   /** The last message before the client answered, or null if not by the agent. */
   offer: string | null;
@@ -9,7 +9,7 @@ export type LastExchange = {
   answer: string;
 };
 
-type Choice = {
+export type Choice = {
   procedure: string;
   professional: string;
   /** The names of who else does the procedure. */
@@ -27,6 +27,7 @@ const pad = (value = "") => value.padStart(2, "0");
 
 const TIME = /(?<!\d)(\d{1,2})(?::(\d{2})|\s?h(\d{2})?)(?!\d)/g;
 const DATE = /(?<!\d)(\d{1,2})\/(\d{1,2})(?!\d)/g;
+const DAY_AND_MONTH = /(?:\b(?:no )?dia )?(?<!\d)(\d{1,2})\/(\d{1,2})(?!\d)/g;
 
 /** 14:30, 14h30, 14h */
 const timesIn = (text: string) =>
@@ -67,33 +68,77 @@ const NEUTRAL = new Set(
   `),
 );
 
+/** A yes to "Posso cancelar?". Without "vou" or "quero", which can be a no. */
+const YES_CANCEL = new Set(
+  words(`
+    sim s ss ok okay pode claro certo isso cancela cancele cancelar desmarca
+    desmarque desmarcar 👍 👌 ✅
+  `),
+);
+
+/** Whole expressions, because their words alone can mean something else. */
+const YES_PHRASES: [RegExp, string][] = [
+  [/\bclaro que sim\b/g, "sim"],
+  [/\bcom (?:toda )?certeza\b/g, "sim"],
+  [/\bsem (?:duvidas?|problemas?)\b/g, "sim"],
+  [/\b(?:estarei|vou estar) (?:la|ai)\b/g, "sim"],
+  // "Vou confirmar" is for later.
+  [
+    /\b(?:eu )?vou(?: sim| querer)?\b(?! (?:confirm|marc|agend|reserv|cancel|desmarc))/g,
+    "sim",
+  ],
+  [/\bque (?:bom|otimo)\b/g, " "],
+];
+
+/** "Não" alone is not here: it can be a no to the date, or only a "not yet". */
+const NOT_COMING =
+  /\bnao (?:vou (?:mais )?(?:poder|conseguir)|vou|posso|consigo|poderei|conseguirei|irei|vai dar)(?: mais)?(?: (?:ir|comparecer))?\b/g;
+const CANCEL =
+  /\b(?:(?:pode|quero|preciso|vou) )?(?:cancel(?:a|e|ar)|desmar(?:ca|que|car))\b/g;
+const SORRY = new Set(
+  words("infelizmente desculpa desculpe 👎 ❌ 😢 😞 😔 😕"),
+);
+
+/** The answer without courtesies and without the date and the time asked. */
+function normalize(answer: string, choice: Choice): string {
+  const [, month, day] = choice.date.split("-").map(Number);
+  const [hour, minute] = choice.time.split(":").map(Number);
+  return (
+    plain(answer)
+      .replace(/\s+/g, " ")
+      .replace(/[\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, "")
+      .replace(/[:;]-?\)/g, " ")
+      // Only as a whole: "pode ser à tarde" asks for another time.
+      .replace(
+        /\b(?:bom dia|boa tarde|boa noite|ate la|n?es[st]e dia|(?:pra|para|por) mim)\b/g,
+        " ",
+      )
+      // A part of this booking goes away. Any digit that stays is a refusal.
+      .replace(TIME, (found) =>
+        timesIn(found)[0] === choice.time ? " " : found,
+      )
+      .replace(DAY_AND_MONTH, (found, d, m) =>
+        Number(d) === day && Number(m) === month ? " " : found,
+      )
+      .replace(/\b(?:no )?dia (\d{1,2})(?![\d/:h])/g, (found, d) =>
+        Number(d) === day ? " " : found,
+      )
+      .replace(/\bas (\d{1,2})(?![\d/:h])/g, (found, h) =>
+        Number(h) === hour && minute === 0 ? " " : found,
+      )
+  );
+}
+
 /**
  * Whether the answer is a yes and nothing else. A list of refusals never ends
  * ("mudei de ideia"), so every word must be known: a yes, a courtesy or a part
  * of this booking. Anything else, and the agent only asks again.
  */
 function isPlainYes(answer: string, choice: Choice): boolean {
-  const [, month, day] = choice.date.split("-").map(Number);
-  const [hour, minute] = choice.time.split(":").map(Number);
-  const rest = plain(answer)
-    .replace(/[\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, "")
-    .replace(/[:;]-?\)/g, " ")
-    // Only as a whole: "pode ser à tarde" asks for another time.
-    .replace(
-      /\b(?:bom dia|boa tarde|boa noite|ate la|n?es[st]e dia|(?:pra|para|por) mim)\b/g,
-      " ",
-    )
-    // A part of this booking goes away. Any digit that stays is a refusal.
-    .replace(TIME, (found) => (timesIn(found)[0] === choice.time ? " " : found))
-    .replace(DATE, (found, d, m) =>
-      Number(d) === day && Number(m) === month ? " " : found,
-    )
-    .replace(/\b(?:no )?dia (\d{1,2})(?![\d/:h])/g, (found, d) =>
-      Number(d) === day ? " " : found,
-    )
-    .replace(/\bas (\d{1,2})(?![\d/:h])/g, (found, h) =>
-      Number(h) === hour && minute === 0 ? " " : found,
-    );
+  let rest = normalize(answer, choice);
+  for (const [phrase, meaning] of YES_PHRASES) {
+    rest = rest.replace(phrase, meaning);
+  }
   const booking = new Set(
     words(
       `${choice.procedure} ${choice.professional} ${dayLabel(choice.date)}`,
@@ -111,6 +156,47 @@ function isPlainYes(answer: string, choice: Choice): boolean {
   );
 }
 
+/** The same rule for "não vou", "não posso ir" and "cancela". */
+function isPlainNo(answer: string, choice: Choice): boolean {
+  const text = normalize(answer, choice);
+  // Never both: "não vou cancelar" and "não cancela" keep the time.
+  const no = /\bnao\b/.test(text) ? NOT_COMING : CANCEL;
+  const rest = text.replace(no, " ");
+  return (
+    rest !== text &&
+    words(rest).every((word) => NEUTRAL.has(word) || SORRY.has(word))
+  );
+}
+
+function isYesToCancel(answer: string, choice: Choice): boolean {
+  const said = words(normalize(answer, choice));
+  return (
+    said.some((word) => YES_CANCEL.has(word)) &&
+    said.every((word) => YES_CANCEL.has(word) || NEUTRAL.has(word))
+  );
+}
+
+/** Whether the message is about exactly this time, and only this one. */
+function isAbout(text: string, choice: Choice): boolean {
+  return (
+    isOnly(timesIn(text), choice.time) &&
+    isOnly(datesIn(text), choice.date.slice(5)) &&
+    text.includes(plain(choice.procedure)) &&
+    text.includes(plain(choice.professional)) &&
+    !choice.otherProfessionals.some((name) => text.includes(plain(name)))
+  );
+}
+
+/** "Está confirmada", "cancelei": wrong while the reminder has no answer. */
+export const claimsAnswer = (text: string): boolean =>
+  /\b(?:confirm|cancel|desmarc)(?:ad[oa]s?|ei|amos)\b/.test(plain(text));
+
+/** What "Posso confirmar ...?" and "Posso cancelar ...?" ask for. */
+const askedFor = (text: string) =>
+  [...text.matchAll(/\bposso (agendar|confirmar|cancelar)\b/g)].map(
+    ([, action]) => action!,
+  );
+
 /**
  * Whether the agent offered exactly this booking, and only this one, in the
  * message that the client has just answered, and the answer is a plain yes. The
@@ -123,11 +209,33 @@ export function wasOffered(
   if (offer === null) return false;
   const text = plain(offer);
   return (
-    isOnly(timesIn(text), choice.time) &&
-    isOnly(datesIn(text), choice.date.slice(5)) &&
-    text.includes(plain(choice.procedure)) &&
-    text.includes(plain(choice.professional)) &&
-    !choice.otherProfessionals.some((name) => text.includes(plain(name))) &&
+    isAbout(text, choice) &&
+    askedFor(text).every((action) => action === "agendar") &&
     isPlainYes(answer, choice)
+  );
+}
+
+/**
+ * The same check for the answer to a reminder. The agent must have asked about
+ * this appointment, and the client must have clearly answered with `status`.
+ */
+export function wasAnswered(
+  { offer, answer }: LastExchange,
+  choice: Choice,
+  status: "confirmed" | "cancelled",
+): boolean {
+  if (offer === null) return false;
+  const text = plain(offer);
+  const asked = askedFor(text);
+  if (!isAbout(text, choice)) return false;
+  if (isOnly(asked, "confirmar")) {
+    return status === "confirmed"
+      ? isPlainYes(answer, choice)
+      : isPlainNo(answer, choice);
+  }
+  return (
+    isOnly(asked, "cancelar") &&
+    status === "cancelled" &&
+    (isYesToCancel(answer, choice) || isPlainNo(answer, choice))
   );
 }
