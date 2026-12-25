@@ -195,10 +195,15 @@ describe("the hours", () => {
     const html = showDays(
       { opensAt: "09:00", closesAt: "08:00" },
       { opensAt: "09:00", closesAt: "19:00" },
+      { opensAt: "09:00", closesAt: "09:00" },
+      { opensAt: "09:00", closesAt: "" },
     );
     expect(html).toMatch(/Segunda\|+Aberto/);
-    expect(html).toMatch(/Terça\|+Fechado/);
-    expect(html).toMatch(/Domingo\|+Confira o horário/);
+    expect(html).toMatch(/Quinta\|+Fechado/);
+    const endsTooSoon = "O fim precisa ser depois do início\\.";
+    expect(html).toMatch(new RegExp(`Domingo\\|+${endsTooSoon}`));
+    expect(html).toMatch(new RegExp(`Terça\\|+${endsTooSoon}`));
+    expect(html).toMatch(/Quarta\|+Confira o horário/);
     expect(html).not.toContain("Nenhum dia aberto");
   });
 
