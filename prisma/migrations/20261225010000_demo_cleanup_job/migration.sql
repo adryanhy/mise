@@ -1,5 +1,6 @@
 -- Erases the old talk of the demo stores even when nobody writes in them. The
--- same rules as forgetOldTalk, in src/server/demo/cleanup.ts: change both together.
+-- same rules as forgetOldTalk, in src/server/demo/cleanup.ts, which also keeps the
+-- conversation that is about to get a message.
 
 -- It runs as the role of the migrations, which passes through the forced RLS. So,
 -- it checks "is_demo" itself, and app_runtime cannot call it.
@@ -47,6 +48,24 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "app"."forget_old_demo_talk"() FROM PUBLIC;
+
+-- Also the API roles of Supabase, when they exist. They have no access to the
+-- schema either.
+DO $$
+DECLARE
+    api_role text;
+BEGIN
+    FOR api_role IN
+        SELECT rolname FROM pg_roles
+        WHERE rolname IN ('anon', 'authenticated', 'service_role')
+    LOOP
+        EXECUTE format(
+            'REVOKE ALL ON FUNCTION "app"."forget_old_demo_talk"() FROM %I',
+            api_role
+        );
+    END LOOP;
+END
+$$;
 
 -- Every hour. The PostgreSQL of the CI and of docker-compose.yml has no pg_cron:
 -- there, only the function exists.
