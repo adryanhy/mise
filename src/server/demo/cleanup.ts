@@ -10,12 +10,14 @@ const KEEP_MS = 24 * 60 * 60_000;
  * personal. Call it before writing the talk of the demo, never in a read. When
  * nobody writes, the job of the database does the same every hour, with
  * `app.forget_old_demo_talk()`: change both together. A real store keeps
- * everything, which the database also checks.
+ * everything, which the database also checks. `writingTo` is the conversation that
+ * is about to get a message: it stays, only without the old ones.
  */
 export async function forgetOldTalk(
   tx: Tx,
   storeId: string,
   now: Date,
+  writingTo?: string,
 ): Promise<void> {
   const before = new Date(now.getTime() - KEEP_MS);
   const where = { storeId, createdAt: { lt: before } };
@@ -36,7 +38,12 @@ export async function forgetOldTalk(
   await lockStore(tx, storeId);
   await tx.message.deleteMany({ where });
   await tx.conversation.deleteMany({
-    where: { storeId, lastMessageAt: { lt: before }, messages: { none: {} } },
+    where: {
+      storeId,
+      id: { not: writingTo },
+      lastMessageAt: { lt: before },
+      messages: { none: {} },
+    },
   });
   await tx.client.deleteMany({ where: unused });
 }

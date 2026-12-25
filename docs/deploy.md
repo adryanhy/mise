@@ -115,7 +115,7 @@ No SQL Editor do Supabase:
   SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE jobname = 'forget-old-demo-talk';
   ```
 
-Com o job pausado, a limpeza de uma loja só acontece quando alguém escreve como cliente na apresentação.
+A mesma limpeza roda quando alguém escreve como cliente na apresentação. A conversa em que a pessoa escreve continua, só sem as mensagens antigas. Com o job pausado, só essa limpeza acontece.
 
 ## Publicar de novo
 

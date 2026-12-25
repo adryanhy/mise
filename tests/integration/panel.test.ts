@@ -872,10 +872,14 @@ describe("the messages of the demo", () => {
     expect(await count(other)).toEqual([10, 3]);
   });
 
-  it("are erased when a client writes in an old conversation", async () => {
+  it("are erased when a client writes in an old conversation, which stays", async () => {
     const { id } = await talkOf("Larissa Melo");
-    expect(await sendAsClient(demo.userId, id, "Oi", old)).toEqual(NOT_FOUND);
-    expect(await count(demo)).toEqual([0, 0]);
+    expect(await sendAsClient(demo.userId, id, "Oi", old)).toMatchObject({
+      ...OK,
+      conversationId: id,
+    });
+    expect(await count(demo)).toEqual([2, 1]);
+    expect((await linesOf(id))[0]).toEqual(["client", null, "Oi"]);
   });
 
   it("stay forever in a store that is not a demo", async () => {
