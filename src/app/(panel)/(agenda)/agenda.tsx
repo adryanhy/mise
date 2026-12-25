@@ -48,6 +48,18 @@ const details = (item: AgendaItem) =>
     .filter(Boolean)
     .join(" · ");
 
+const BY_AGENT = "agendou com o agente";
+
+function nextStatus({ status, reminderSentAt, source }: AgendaItem): string {
+  const isPending = status === "pending";
+  const notes = [
+    isPending ? "Pendente" : "Confirmado",
+    isPending && reminderSentAt && "sem resposta ao lembrete",
+    source === "agent" && BY_AGENT,
+  ];
+  return notes.filter(Boolean).join(" · ");
+}
+
 export async function Agenda({
   date: asked,
   segment,
@@ -147,11 +159,7 @@ function NextBlock({ item, now }: { item: AgendaItem; now: Date }) {
       <p className="mt-0.5 text-sm">{details(item)}</p>
       <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-2xl bg-on-brand-chip px-2.5 py-1.25 text-cap font-bold">
         <Icon name={isPending ? "clock" : "check"} />
-        {!isPending
-          ? "Confirmado"
-          : item.reminderSentAt
-            ? "Pendente · sem resposta ao lembrete"
-            : "Pendente"}
+        {nextStatus(item)}
       </p>
       {isPending && item.conversationId && (
         <Link
@@ -251,7 +259,10 @@ function AppointmentRow({ item, t }: { item: AgendaItem; t: T }) {
       <span className={timeClass}>{item.time}</span>
       <div className="min-w-0 flex-1 basis-24">
         <h2 className="font-bold">{item.clientName}</h2>
-        <p className="text-cap text-muted">{details(item)}</p>
+        <p className="text-cap text-muted">
+          {details(item)}
+          {item.source === "agent" && ` · ${BY_AGENT}`}
+        </p>
         {needsYou && item.conversationId && (
           <Link
             href={talkHref(item.conversationId)}

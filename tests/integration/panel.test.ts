@@ -309,6 +309,7 @@ describe("getDayAgenda", () => {
       status: "pending",
       packageLabel: "sessão 4 de 10",
       reminderSentAt: "2026-12-21T21:00:00.000Z",
+      source: "reception",
       isNew: false,
       conversationId: (await talkOf("Renata Costa")).id,
       handoffReason: "health",
@@ -347,6 +348,13 @@ describe("getDayAgenda", () => {
         .map((item) => item.isNew);
     expect(await isNew(29 * SECOND)).toEqual([true, false]);
     expect(await isNew(30 * SECOND)).toEqual([false, false]);
+    // Who booked it stays.
+    const { appointments } = await agendaOf(DAY, at(30 * SECOND));
+    expect(
+      appointments
+        .filter(({ clientName }) => clientName === "Beatriz Lima")
+        .map(({ source }) => source),
+    ).toEqual(["agent", "reception"]);
   });
 
   it.each(["", "2026-02-30", "hoje", null, 5, "9999-12-31"])(

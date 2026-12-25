@@ -812,6 +812,42 @@ describe("reminder", () => {
     expect(bodies()[0]!.system).toContain(CONFIRM);
   });
 
+  describe("the message right after a booking", () => {
+    const CONFIRMATION =
+      'Oi! Reservei seu horário: Drenagem com Juliana, terça-feira, 29/12 às 10:00. Para confirmar, é só responder "sim".';
+    const confirm = (id: string) =>
+      sendReminder(store.userId, id, BEFORE, "confirmation");
+
+    it("has its own text, and only the first of the two is sent", async () => {
+      const id = await appointment();
+      expect(await confirm(id)).toEqual(OK);
+      expect(await remind(id, NOW)).toEqual(OK);
+      expect(await messages()).toEqual([["agent", CONFIRMATION]]);
+      expect(await bookings()).toMatchObject([
+        { id, status: "pending", reminderSentAt: BEFORE },
+      ]);
+    });
+
+    it("does not follow a reminder", async () => {
+      const id = await reminded();
+      expect(await confirm(id)).toEqual(OK);
+      expect(await messages()).toEqual([["agent", REMINDER]]);
+    });
+
+    it.each([
+      ["sim", "confirmed"],
+      ["não vou poder ir", "cancelled"],
+    ])("takes the answer %j", async (message, status) => {
+      const id = await appointment();
+      await confirm(id);
+      script(use(answer(status)));
+      expect(await send(message)).toMatchObject({
+        actions: [{ tool: "responder_confirmacao", ok: true }],
+      });
+      expect(await statusOf(id)).toBe(status);
+    });
+  });
+
   it("cancels and calls the reception to offer another time", async () => {
     const id = await reminded();
     script(use(answer("cancelled")));

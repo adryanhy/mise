@@ -49,23 +49,25 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 
 ## Agenda
 
-| Ação                          | Resposta                                  | Erros                                                                    |
-| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `getDayAgenda(date)`          | `{ ok, date, openDays, appointments }`    | `INVALID`                                                                |
-| `searchClients(query)`        | `{ ok, clients: { id, name, phone }[] }`  | `INVALID`                                                                |
-| `findFreeSlots(query)`        | `{ ok, slots }`                           | `INVALID`                                                                |
-| `bookByReception(input)`      | `{ ok, appointmentId, startsAt, endsAt }` | `INVALID`, `NOT_FOUND` e os de `book` (`SLOT_TAKEN`, `NOT_QUALIFIED`...) |
-| `undoBooking(appointmentId)`  | `{ ok }`                                  | `NOT_FOUND`, `NOT_ALLOWED`                                               |
-| `markMissed(appointmentId)`   | `{ ok }`                                  | `NOT_FOUND`, `NOT_ALLOWED`                                               |
-| `sendReminder(appointmentId)` | `{ ok }`                                  | `NOT_FOUND`, `NOT_PENDING`                                               |
+| Ação                              | Resposta                                  | Erros                                                                    |
+| --------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `getDayAgenda(date)`              | `{ ok, date, openDays, appointments }`    | `INVALID`                                                                |
+| `searchClients(query)`            | `{ ok, clients: { id, name, phone }[] }`  | `INVALID`                                                                |
+| `findFreeSlots(query)`            | `{ ok, slots }`                           | `INVALID`                                                                |
+| `bookByReception(input)`          | `{ ok, appointmentId, startsAt, endsAt }` | `INVALID`, `NOT_FOUND` e os de `book` (`SLOT_TAKEN`, `NOT_QUALIFIED`...) |
+| `undoBooking(appointmentId)`      | `{ ok }`                                  | `NOT_FOUND`, `NOT_ALLOWED`                                               |
+| `markMissed(appointmentId)`       | `{ ok }`                                  | `NOT_FOUND`, `NOT_ALLOWED`                                               |
+| `sendConfirmation(appointmentId)` | `{ ok }`                                  | `NOT_FOUND`, `NOT_PENDING`                                               |
+| `sendReminder(appointmentId)`     | `{ ok }`                                  | `NOT_FOUND`, `NOT_PENDING`                                               |
 
 - `openDays`: os próximos 7 dias em que a clínica abre, a partir de hoje.
-- `appointments`: `{ id, startsAt, endsAt, time, clientName, procedure, professional, status, packageLabel, reminderSentAt, isNew, conversationId, handoffReason }`, de todos os status, por horário. `packageLabel` já vem com a palavra do segmento ("sessão 4 de 10"). `isNew`: agendado pelo atendente há menos de 30 segundos. `handoffReason` só vem enquanto a conversa espera a recepção.
+- `appointments`: `{ id, startsAt, endsAt, time, clientName, procedure, professional, status, packageLabel, reminderSentAt, source, isNew, conversationId, handoffReason }`, de todos os status, por horário. `packageLabel` já vem com a palavra do segmento ("sessão 4 de 10"). `source`: `"agent"` quando o atendente de IA agendou e `"reception"` nos outros casos, também nos horários que vêm com o exemplo. `isNew`: agendado pelo atendente há menos de 30 segundos. `handoffReason` só vem enquanto a conversa espera a recepção.
 - `searchClients`: parte do nome ou do telefone, até 80 caracteres. Devolve até 10. Vazio devolve as primeiras.
 - `findFreeSlots`: `{ procedureId, professionalId?, date }`.
 - `bookByReception`: `{ client, procedureId, professionalId, startsAt }`. `client` é `{ id }` ou `{ name, phone }`. Uma cliente nova só é gravada junto com o agendamento. O horário precisa ser um dos que `findFreeSlots` devolve.
 - `undoBooking` apaga o registro. Só vale para agendamento da recepção, pendente, com menos de 10 segundos e sem lembrete enviado. A cliente nova, salva junto com ele, também é apagada, se não tiver outro atendimento nem conversa.
 - `markMissed` só vale depois do horário do atendimento. `sendReminder`, só antes, e só uma vez.
+- `sendConfirmation` é para logo depois de `bookByReception`: igual a `sendReminder`, só com outro texto. Quem chegar primeiro envia, e a outra não escreve de novo. A resposta "sim" confirma nos dois casos. Como a mensagem acaba com o direito de desfazer, a tela espera esse prazo antes de chamar.
 
 ## Clínica
 

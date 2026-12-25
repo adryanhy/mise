@@ -42,6 +42,8 @@ export type AgendaItem = {
   /** "sessão 4 de 10", with the word of the segment. */
   packageLabel: string | null;
   reminderSentAt: string | null;
+  /** Who booked it. What came with the example counts as the reception. */
+  source: "agent" | "reception";
   /** The agent has just booked it. */
   isNew: boolean;
   /** The last conversation of the client. */
@@ -133,6 +135,7 @@ export async function getDayAgenda(
         status: row.status,
         packageLabel: packageText(segment, row.packageLabel),
         reminderSentAt: row.reminderSentAt?.toISOString() ?? null,
+        source: row.source === "agent" ? "agent" : "reception",
         isNew: row.source === "agent" && age < NEW_MS,
         conversationId: conversation?.id ?? null,
         handoffReason:
