@@ -32,6 +32,7 @@ describe("Tabs", () => {
 
   it.each([
     ["/", "/", "page"],
+    ["/agendar", "/", "true"],
     ["/conversas", "/conversas", "page"],
     ["/conversas/123", "/conversas", "true"],
     ["/clinica", "/clinica", "page"],

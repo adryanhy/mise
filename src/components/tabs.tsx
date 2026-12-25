@@ -23,7 +23,7 @@ export function Tabs({
 }) {
   const pathname = usePathname();
   const tabs: Tab[] = [
-    { href: "/", label: "Agenda", icon: "calendar", paths: [] },
+    { href: "/", label: "Agenda", icon: "calendar", paths: ["/agendar"] },
     {
       href: "/conversas",
       label: "Conversas",
@@ -41,7 +41,10 @@ export function Tabs({
   return (
     <nav
       aria-label="Painel"
-      className="fixed inset-x-[14px] bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-[6px] shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none"
+      className={`${
+        // On the phone, the button of the form takes the place of the bar.
+        pathname === "/agendar" ? "max-md:hidden " : ""
+      }fixed inset-x-[14px] bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-[6px] shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none`}
     >
       {tabs.map(({ href, label, icon, paths }) => {
         const isActive =

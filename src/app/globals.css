@@ -26,6 +26,7 @@
   --color-muted: var(--muted);
   --color-brand: var(--brand);
   --color-on-brand: var(--on-brand);
+  --color-on-brand-chip: var(--on-brand-chip);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
   --color-bar: var(--bar);
