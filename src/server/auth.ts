@@ -80,20 +80,20 @@ export async function requireUser(): Promise<SessionUser> {
   return (await getSessionUser()) ?? redirect("/login");
 }
 
+type CurrentStore = { name: string; segment: string; isDemo: boolean };
+
 /** The store of the signed-in user, or null when access is not granted yet. */
-export const getCurrentStore = cache(
-  async (): Promise<{ name: string; segment: string } | null> => {
-    const user = await requireUser();
-    try {
-      return await withUserStore(user.id, (tx, storeId) =>
-        tx.store.findUniqueOrThrow({
-          where: { id: storeId },
-          select: { name: true, segment: true },
-        }),
-      );
-    } catch (error) {
-      if (error instanceof StoreAccessError) return null;
-      throw error;
-    }
-  },
-);
+export const getCurrentStore = cache(async (): Promise<CurrentStore | null> => {
+  const user = await requireUser();
+  try {
+    return await withUserStore(user.id, (tx, storeId) =>
+      tx.store.findUniqueOrThrow({
+        where: { id: storeId },
+        select: { name: true, segment: true, isDemo: true },
+      }),
+    );
+  } catch (error) {
+    if (error instanceof StoreAccessError) return null;
+    throw error;
+  }
+});

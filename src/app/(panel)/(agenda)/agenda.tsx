@@ -225,9 +225,11 @@ const timeClass =
 
 function FreeRow({ time, href }: { time: string; href: string }) {
   return (
-    <div className="flex items-center gap-3 text-muted">
+    <div className="flex flex-wrap items-center gap-3 text-muted">
       <span className={timeClass}>{time}</span>
-      <span className="min-w-0 flex-1 font-semibold">Horário livre</span>
+      <span className="min-w-0 flex-1 basis-24 font-semibold">
+        Horário livre
+      </span>
       <Link
         href={href}
         aria-label={`Agendar às ${time}`}

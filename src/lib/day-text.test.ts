@@ -5,6 +5,7 @@ import {
   onWeekday,
   shortDate,
   untilText,
+  weekHours,
   weekdayShort,
 } from "./day-text";
 
@@ -24,6 +25,29 @@ describe("the texts of a day", () => {
     ["2026-12-29", "na terça"],
   ])("agrees with the weekday of %s", (date, text) => {
     expect(onWeekday(date)).toBe(text);
+  });
+});
+
+describe("weekHours", () => {
+  const week = (hours: Record<number, [string, string]>) =>
+    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      weekday,
+      opensAt: hours[weekday]?.[0] ?? null,
+      closesAt: hours[weekday]?.[1] ?? null,
+    }));
+  const long: [string, string] = ["09:00", "19:00"];
+  const short: [string, string] = ["08:30", "13:00"];
+
+  it.each([
+    [
+      { 1: long, 2: long, 3: long, 4: long, 5: long, 6: short },
+      "Seg a sex, 9h às 19h · sáb, 8h30 às 13h",
+    ],
+    [{ 1: long, 2: long, 4: long }, "Seg e ter, 9h às 19h · qui, 9h às 19h"],
+    [{ 0: short, 6: short }, "Sáb e dom, 8h30 às 13h"],
+    [{}, "Nenhum dia aberto"],
+  ])("writes the week %#", (hours, text) => {
+    expect(weekHours(week(hours))).toBe(text);
   });
 });
 

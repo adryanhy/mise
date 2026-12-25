@@ -1,5 +1,6 @@
 import "server-only";
 import type {
+  AppointmentSource,
   AppointmentStatus,
   ConversationState,
   HandoffReason,
@@ -107,6 +108,10 @@ export type SeedAppointment = {
   status: AppointmentStatus;
   packageLabel: string | null;
   reminderSentAt: Date | null;
+  /** Without it, `seed`. */
+  source?: AppointmentSource;
+  /** Without it, the moment of the reset. */
+  createdAt?: Date;
 };
 
 export type SeedConversation = {
@@ -180,6 +185,11 @@ export function buildDemo(now: Date): {
   const time = (weekday: string, saturday: string) =>
     short ? saturday : weekday;
   const laserTime = time("15:00", "11:30");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * MINUTE);
+  // The agent books the laser in a talk that is always before it.
+  const booked = new Date(
+    Math.min(ago(60).getTime(), businessInstant(main, "09:15").getTime()),
+  );
   const reminded = main === today && {
     reminderSentAt: businessInstant(addDays(today, -1), "18:00"),
   };
@@ -193,6 +203,8 @@ export function buildDemo(now: Date): {
     at(main, "11:00", "Mariana Souza", "Peeling químico", CAMILA, "confirmed"),
     at(main, laserTime, "Larissa Melo", "Laser", JULIANA, "confirmed", {
       packageLabel: "2/6",
+      source: "agent",
+      createdAt: booked,
     }),
     at(
       main,
@@ -254,11 +266,6 @@ export function buildDemo(now: Date): {
       body,
       createdAt: new Date(end.getTime() - (lines.length - 1 - index) * MINUTE),
     }));
-  const ago = (minutes: number) => new Date(now.getTime() - minutes * MINUTE);
-  // Always before the appointment that it books.
-  const booked = new Date(
-    Math.min(ago(60).getTime(), businessInstant(main, "09:15").getTime()),
-  );
 
   const conversations: SeedConversation[] = [
     {

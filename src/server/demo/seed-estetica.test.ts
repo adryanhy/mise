@@ -52,6 +52,18 @@ describe("buildDemo", () => {
     ]);
   });
 
+  it("has one booking of the agent, from before the reset", () => {
+    const now = at("2026-12-24", "10:12");
+    const [booking, ...others] = buildDemo(now).appointments.filter(
+      ({ source }) => source === "agent",
+    );
+
+    expect(others).toEqual([]);
+    expect(booking?.client).toBe("Larissa Melo");
+    // Otherwise the agenda shows it as just booked.
+    expect(booking!.createdAt!.getTime()).toBeLessThan(now.getTime() - 60_000);
+  });
+
   it.each([
     ["at night", "2026-12-22", "22:30"],
     ["right at the opening", "2026-12-22", "09:00"],

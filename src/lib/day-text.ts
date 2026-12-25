@@ -57,6 +57,36 @@ export function shortDate(date: string): string {
   return `${weekday}, ${date.slice(8)}/${date.slice(5, 7)}`;
 }
 
+/** "9h" or "9h30" */
+const hourText = (time: string) =>
+  `${Number(time.slice(0, 2))}h${time.endsWith(":00") ? "" : time.slice(3)}`;
+
+/** "Seg a sex, 9h às 19h · sáb, 9h às 13h". From Monday, without closed days. */
+export function weekHours(
+  days: { weekday: number; opensAt: string | null; closesAt: string | null }[],
+): string {
+  const groups: { names: string[]; hours: string }[] = [];
+  let previous = "";
+  for (const weekday of [1, 2, 3, 4, 5, 6, 0]) {
+    const day = days.find((item) => item.weekday === weekday);
+    const hours =
+      day?.opensAt && day.closesAt
+        ? `${hourText(day.opensAt)} às ${hourText(day.closesAt)}`
+        : "";
+    const name = WEEKDAYS[weekday]!.slice(0, 3);
+    if (hours && hours === previous) groups.at(-1)!.names.push(name);
+    else if (hours) groups.push({ names: [name], hours });
+    previous = hours;
+  }
+  if (groups.length === 0) return "Nenhum dia aberto";
+  const text = groups.map(({ names, hours }) => {
+    const joiner = names.length > 2 ? " a " : " e ";
+    const range = [...new Set([names[0], names.at(-1)])].join(joiner);
+    return `${range}, ${hours}`;
+  });
+  return capitalize(text.join(" · "));
+}
+
 /** The time until something, rounded up: "em 18 min", "em 1 h 20 min". */
 export function untilText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

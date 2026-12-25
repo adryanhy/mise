@@ -35,7 +35,7 @@ export function Tabs({
       href: "/clinica",
       label: clinicLabel,
       icon: "clinic",
-      paths: ["/clinica", "/capacidade", "/configuracoes"],
+      paths: ["/clinica", "/configuracoes"],
     },
   ];
 
@@ -43,8 +43,10 @@ export function Tabs({
     <nav
       aria-label="Painel"
       className={`${
-        // On the phone, the form and the open conversation use this place.
-        pathname === "/agendar" || (pathname === "/conversas" && isInTalk)
+        // On the phone, the forms and the open conversation use this place.
+        pathname === "/agendar" ||
+        pathname.startsWith("/clinica/") ||
+        (pathname === "/conversas" && isInTalk)
           ? "max-md:hidden "
           : ""
       }fixed inset-x-[14px] bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-[6px] shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none`}
