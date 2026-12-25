@@ -7,8 +7,10 @@ const KEEP_MS = 24 * 60 * 60_000;
 /**
  * Deletes the messages of a demo store after 24 hours, and the clients left without
  * an appointment and a conversation: whoever tries the demo can write something
- * personal. Call it before each read of the conversations and of the clients. A
- * real store keeps everything, which the database also checks.
+ * personal. Call it before writing the talk of the demo, never in a read. When
+ * nobody writes, the job of the database does the same every hour, with
+ * `app.forget_old_demo_talk()`: change both together. A real store keeps
+ * everything, which the database also checks.
  */
 export async function forgetOldTalk(
   tx: Tx,

@@ -92,6 +92,6 @@ A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunc
 
 ## Dados pessoais na demonstração
 
-- As mensagens somem no próximo "Recomeçar demo" ou 24 horas depois, na próxima leitura.
-- Clientes sem atendimento nem conversa também somem 24 horas depois do cadastro, na próxima leitura. Com atendimento, nome e telefone ficam até o próximo "Recomeçar demo". Use só dados fictícios.
+- As mensagens somem no próximo "Recomeçar demo" ou 24 horas depois, na limpeza que roda de hora em hora.
+- Clientes sem atendimento nem conversa também somem 24 horas depois do cadastro, na mesma limpeza. Com atendimento, nome e telefone ficam até o próximo "Recomeçar demo". Use só dados fictícios.
 - Nada das conversas vai para o log. A IA recebe só as últimas 20 mensagens, sem o nome e o telefone do cadastro.

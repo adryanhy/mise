@@ -91,6 +91,32 @@ Na hora da demonstração, e só numa loja sem dado real de clientes: o "Recome�
 
 Para desligar, rode o mesmo comando com `is_demo = false` e apague `DEMO_MODE`.
 
+## Limpeza das conversas da demo
+
+O banco apaga de hora em hora, com o `pg_cron`, as mensagens com mais de 24 horas das lojas com `is_demo = true`, e as conversas e os clientes que sobram vazios. Nas outras lojas, nada é apagado. A migração liga a extensão e cria o job sozinha: não há passo manual.
+
+No SQL Editor do Supabase:
+
+- Conferir o job, que deve aparecer uma vez, com `0 * * * *` e `active` igual a `true`:
+
+  ```sql
+  SELECT jobname, schedule, active FROM cron.job;
+  ```
+
+- Conferir as últimas execuções:
+
+  ```sql
+  SELECT status, return_message, start_time FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
+  ```
+
+- Pausar. Para religar, use `active := true`:
+
+  ```sql
+  SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE jobname = 'forget-old-demo-talk';
+  ```
+
+Com o job pausado, a limpeza de uma loja só acontece quando alguém escreve como cliente na apresentação.
+
 ## Publicar de novo
 
 - Todo merge na `main` publica sozinho.
