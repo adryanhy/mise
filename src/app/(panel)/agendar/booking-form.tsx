@@ -244,9 +244,8 @@ export function BookingForm({
         >
           <Icon name="close" className="size-5.5" />
         </Link>
-        <h1 className={`min-w-0 hyphens-auto ${subtitleClass}`}>
-          Novo agendamento
-        </h1>
+        {/* Very large letters can only break the title there. */}
+        <h1 className={`min-w-0 ${subtitleClass}`}>Novo agenda&shy;mento</h1>
       </div>
 
       {/* The fixed button never covers what has the focus. */}
