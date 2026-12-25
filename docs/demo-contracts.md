@@ -61,7 +61,7 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 | `sendReminder(appointmentId)`     | `{ ok }`                                  | `NOT_FOUND`, `NOT_PENDING`                                               |
 
 - `openDays`: os próximos 7 dias em que a clínica abre, a partir de hoje.
-- `appointments`: `{ id, startsAt, endsAt, time, clientName, procedure, professional, status, packageLabel, reminderSentAt, source, isNew, conversationId, handoffReason }`, de todos os status, por horário. `packageLabel` já vem com a palavra do segmento ("sessão 4 de 10"). `source`: `"agent"` quando o atendente de IA agendou e `"reception"` nos outros casos, também nos horários que vêm com o exemplo. `isNew`: agendado pelo atendente há menos de 30 segundos. `handoffReason` só vem enquanto a conversa espera a recepção.
+- `appointments`: `{ id, startsAt, endsAt, time, clientName, procedure, professional, status, packageLabel, reminderSentAt, source, isNew, conversationId, handoffReason }`, de todos os status, por horário. `packageLabel` já vem com a palavra do segmento ("sessão 4 de 10"). `source`: `"agent"` quando o atendente de IA agendou e `"reception"` nos outros casos, também nos horários que vêm com o exemplo, menos o da Larissa, que o atendente agendou na conversa dela. `isNew`: agendado pelo atendente há menos de 30 segundos. `handoffReason` só vem enquanto a conversa espera a recepção.
 - `searchClients`: parte do nome ou do telefone, até 80 caracteres. Devolve até 10. Vazio devolve as primeiras.
 - `findFreeSlots`: `{ procedureId, professionalId?, date }`.
 - `bookByReception`: `{ client, procedureId, professionalId, startsAt }`. `client` é `{ id }` ou `{ name, phone }`. Uma cliente nova só é gravada junto com o agendamento. O horário precisa ser um dos que `findFreeSlots` devolve.
@@ -80,6 +80,7 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 - `price` é o texto digitado: "150", "150,00" ou "R$ 1.350,00". De R$ 0,01 a R$ 100.000,00. O atendente já usa o preço novo na próxima resposta.
 - `updateHours` recebe `{ weekdays, scheduleUpdatedAt }`, os 7 dias a partir de domingo. `CONFLICT`: outra aba salvou antes.
 - Duração, equipe, endereço, pacotes e regras são só leitura.
+- Depois de salvar, `/clinica?salvo=horarios` e `/clinica/procedimentos?salvo=<id>` destacam a linha por 2 segundos.
 
 ## Recomeçar
 

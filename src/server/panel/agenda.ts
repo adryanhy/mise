@@ -42,7 +42,7 @@ export type AgendaItem = {
   /** "sessão 4 de 10", with the word of the segment. */
   packageLabel: string | null;
   reminderSentAt: string | null;
-  /** Who booked it. What came with the example counts as the reception. */
+  /** Who booked it. An example without an owner counts as the reception. */
   source: "agent" | "reception";
   /** The agent has just booked it. */
   isNew: boolean;

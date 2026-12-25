@@ -114,7 +114,7 @@ O build não precisa de banco nem de segredos.
 - Feriado nacional conta como dia fechado. A lista fica em `src/lib/holidays.ts`, com 2026 e 2027: inclua cada ano novo antes de ele começar.
 - `src/server/schedule/availability.ts` diz se uma data e uma hora estão dentro do horário e ainda não passaram. Não lê o banco nem o relógio.
 - As gravações de horários usam a trava da loja (`src/server/store/lock.ts`).
-- A tela fica em `src/app/(panel)/capacidade/`, e `src/lib/validation/schedule-form.ts` converte o formulário.
+- A tela fica em `src/app/(panel)/clinica/horarios/`, e `src/lib/validation/schedule-form.ts` converte o formulário.
 - Salvar com uma versão antiga dos horários (outra aba) não grava nada e oferece recarregar.
 
 ## Clínica

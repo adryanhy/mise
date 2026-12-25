@@ -40,7 +40,7 @@ describe("Tabs", () => {
     ["/conversas", "/conversas", "page"],
     ["/conversas/123", "/conversas", "true"],
     ["/clinica", "/clinica", "page"],
-    ["/capacidade", "/clinica", "true"],
+    ["/clinica/horarios", "/clinica", "true"],
     ["/configuracoes", "/clinica", "true"],
   ])("in %s marks only %s", (path, href, current) => {
     expect(active(tabs(path))).toEqual([[href, current]]);
@@ -55,6 +55,11 @@ describe("Tabs", () => {
     expect(tabs("/conversas")).not.toContain("max-md:hidden");
     useSearchParams.mockReturnValue(new URLSearchParams("conversa=1"));
     expect(tabs("/conversas")).toContain("max-md:hidden");
+  });
+
+  it("leaves it to the screens that open from the clinic", () => {
+    expect(tabs("/clinica")).not.toContain("max-md:hidden");
+    expect(tabs("/clinica/horarios")).toContain("max-md:hidden");
   });
 
   it("says how many conversations wait, but never zero", () => {

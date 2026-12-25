@@ -125,7 +125,10 @@ describe("the pages kept by Next.js", () => {
 
   it("show the new hours", async () => {
     await actions.updateHours({ weekdays: [], scheduleUpdatedAt: "" });
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/capacidade");
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
+    vi.mocked(revalidatePath).mockClear();
+    await actions.updatePrice("id", "150");
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
   });
 
   it("stay after an error", async () => {
@@ -135,6 +138,11 @@ describe("the pages kept by Next.js", () => {
       reason: "CONFLICT",
     });
     expect(await actions.resetDemo()).toEqual({ ok: false, error: "FAILED" });
+    vi.mocked(clinic.updatePrice).mockResolvedValue({
+      ok: false,
+      error: "INVALID",
+    });
+    await actions.updatePrice("id", "");
     await actions.updateHours({ weekdays: [], scheduleUpdatedAt: "" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

@@ -124,7 +124,9 @@ export async function getClinicInfo() {
 
 export async function updatePrice(procedureId: string, price: string) {
   const { id } = await requireUser();
-  return clinic.updatePrice(id, procedureId, price);
+  const result = await clinic.updatePrice(id, procedureId, price);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 export async function updateHours(input: {
@@ -137,6 +139,6 @@ export async function updateHours(input: {
 }) {
   const { id } = await requireUser();
   const result = await updateScheduleSettings(id, input);
-  if (result.ok) revalidatePath("/capacidade");
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }

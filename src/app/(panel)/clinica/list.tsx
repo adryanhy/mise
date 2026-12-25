@@ -1,0 +1,68 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Icon } from "@/components/icon";
+import { SavedRow } from "./saved-row";
+
+export const groupClass =
+  "divide-y divide-line overflow-hidden rounded-block bg-surface-2";
+export const headingClass = "mb-2 px-1 text-sm font-extrabold";
+export const noteClass = "mt-2 px-1 text-cap text-muted";
+/** The focus stays inside, because the group cuts what is outside. */
+export const rowClass =
+  "flex min-h-14 w-full items-center gap-x-3 px-[16px] py-2.5 text-left focus-visible:-outline-offset-2";
+
+/** One row of a group. With `href` it opens; `isReadOnly` says that it does not. */
+export function Row({
+  title,
+  detail,
+  value,
+  href,
+  isReadOnly,
+  isSaved = false,
+  leading,
+}: {
+  title: string;
+  detail?: string;
+  value?: string;
+  href?: string;
+  isReadOnly?: boolean;
+  isSaved?: boolean;
+  leading?: ReactNode;
+}) {
+  const content = (
+    <>
+      {leading}
+      <span className="min-w-0 flex-1 basis-32">
+        {/* The limit keeps a long word whole. */}
+        <span className="block text-[length:min(1rem,8vw)] font-bold">
+          {title}
+        </span>
+        {detail && (
+          <span className="block text-cap text-muted tabular-nums">
+            {detail}
+          </span>
+        )}
+      </span>
+      {(value || href || isReadOnly) && (
+        <span className="ml-auto flex items-center gap-3 text-sm font-bold text-muted tabular-nums">
+          {value}
+          {isReadOnly && <span className="text-badge">Só leitura</span>}
+          {href && <Icon name="chevron" className="size-4.5" />}
+        </span>
+      )}
+    </>
+  );
+  // With very large letters, the value goes below the title.
+  const className = `${rowClass} flex-wrap`;
+  return (
+    <SavedRow isSaved={isSaved}>
+      {href ? (
+        <Link href={href} className={className}>
+          {content}
+        </Link>
+      ) : (
+        <div className={className}>{content}</div>
+      )}
+    </SavedRow>
+  );
+}
