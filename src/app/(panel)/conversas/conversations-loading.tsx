@@ -7,7 +7,7 @@ export function ListLoading() {
   return (
     <>
       <div className="flex min-h-12 items-end px-1">
-        <h1 className={titleClass}>Conversas</h1>
+        <h1 className={`-mr-3 ${titleClass}`}>Conversas</h1>
       </div>
       <Loading label="Carregando as conversas">
         <div className="mt-3 flex gap-1.5">

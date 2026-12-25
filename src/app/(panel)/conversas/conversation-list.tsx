@@ -54,15 +54,17 @@ export function ConversationList({
 
   return (
     <>
-      <div className="flex items-end justify-between gap-3 px-1">
-        <h1 className={`min-w-0 ${titleClass}`}>Conversas</h1>
+      {/* With very large letters, the button goes below the title, and the
+          title uses the margin of the page, to keep its word in one piece. */}
+      <div className="flex flex-wrap items-end gap-3 px-1">
+        <h1 className={`-mr-3 min-w-0 ${titleClass}`}>Conversas</h1>
         <button
           ref={searchButton}
           type="button"
           aria-label={query === null ? "Buscar" : "Fechar a busca"}
           aria-expanded={query !== null}
           onClick={() => (query === null ? setQuery("") : closeSearch())}
-          className={roundButtonClass.soft}
+          className={`ml-auto ${roundButtonClass.soft}`}
         >
           <Icon name={query === null ? "search" : "close"} className="size-5" />
         </button>
