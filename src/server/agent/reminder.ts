@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { AppointmentStatus } from "@/generated/prisma/client";
 import { businessNow } from "@/lib/business-date";
 import { ACTIVE_STATUSES } from "@/server/schedule/slots";
 import { lockStore } from "@/server/store/lock";
@@ -8,7 +9,13 @@ import type { Choice } from "./confirmation";
 import { describeBooking } from "./dates";
 import { addMessage } from "./messages";
 
-export type Booked = { date: string; time: string; summary: string };
+export type Booked = {
+  date: string;
+  time: string;
+  procedure: string;
+  status: AppointmentStatus;
+  summary: string;
+};
 
 /** The appointment that waits for an answer of the client. */
 export type Reminder = Choice & { appointmentId: string; summary: string };
@@ -139,9 +146,10 @@ export async function listBooked(
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     take: 5,
   });
-  return rows.map(({ startsAt, offer }) =>
-    describe(startsAt, offer.procedure.name, offer.professional.name),
-  );
+  return rows.map(({ startsAt, status, offer }) => ({
+    ...describe(startsAt, offer.procedure.name, offer.professional.name),
+    status,
+  }));
 }
 
 /**

@@ -20,6 +20,7 @@ const round = "grid size-[48px] flex-none place-items-center rounded-full";
 export const roundButtonClass = {
   ink: `${round} bg-ink text-bg`,
   soft: `${round} bg-surface-2 text-ink`,
+  brand: `${round} bg-brand text-on-brand disabled:bg-surface-2 disabled:text-muted`,
 };
 
 export const linkClass =

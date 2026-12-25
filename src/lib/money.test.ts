@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parseCents } from "./money";
+import { formatCents, parseCents, quotesOnly } from "./money";
 
 describe("parseCents", () => {
   it.each([
@@ -62,5 +62,20 @@ describe("formatCents", () => {
   ])("writes %i as %j", (cents, text) => {
     expect(formatCents(cents)).toBe(text);
     expect(parseCents(text)).toBe(cents);
+  });
+});
+
+describe("quotesOnly", () => {
+  const prices = new Set([15000, 135000]);
+
+  it.each([
+    ["A sessão custa R$ 150,00.", true],
+    ["A sessão custa R$ 150.", true],
+    ["Avulsa: R$150. Pacote: R$ 1.350,00", true],
+    ["R$ 150,00 ou R$ 140,00", false],
+    ["Não temos por R$ 50", false],
+    ["Hoje às 15:00", false],
+  ])("%s", (text, expected) => {
+    expect(quotesOnly(text, prices)).toBe(expected);
   });
 });

@@ -295,7 +295,7 @@ export function buildDemo(now: Date): {
         ["client", `Oi, tem horário para o laser ${when}?`],
         ["agent", `Tenho às ${laserTime} com a Juliana. Posso agendar?`],
         ["client", "Pode sim!"],
-        ["agent", `Pronto! Laser ${when}, às ${laserTime}, com a Juliana.`],
+        ["agent", `Agendado: Laser ${when}, às ${laserTime}, com Juliana.`],
       ]),
     },
   ];

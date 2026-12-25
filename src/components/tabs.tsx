@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "./icon";
 
 type Tab = { href: string; label: string; icon: IconName; paths: string[] };
@@ -22,6 +22,7 @@ export function Tabs({
   waiting?: number;
 }) {
   const pathname = usePathname();
+  const isInTalk = useSearchParams().has("conversa");
   const tabs: Tab[] = [
     { href: "/", label: "Agenda", icon: "calendar", paths: ["/agendar"] },
     {
@@ -42,8 +43,10 @@ export function Tabs({
     <nav
       aria-label="Painel"
       className={`${
-        // On the phone, the button of the form takes the place of the bar.
-        pathname === "/agendar" ? "max-md:hidden " : ""
+        // On the phone, the form and the open conversation use this place.
+        pathname === "/agendar" || (pathname === "/conversas" && isInTalk)
+          ? "max-md:hidden "
+          : ""
       }fixed inset-x-[14px] bottom-(--tabbar-offset) z-10 flex min-h-(--h-tabbar) rounded-bar bg-bar p-[6px] shadow-bar md:static md:min-h-0 md:gap-1 md:rounded-2xl md:bg-surface-2 md:p-1 md:shadow-none`}
     >
       {tabs.map(({ href, label, icon, paths }) => {
@@ -56,7 +59,7 @@ export function Tabs({
             aria-current={
               isActive ? (pathname === href ? "page" : "true") : undefined
             }
-            className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-bold max-md:focus-visible:outline-bar-active md:min-h-11 md:flex-row md:gap-2 md:rounded-xl md:px-4 md:text-sm ${
+            className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-bold max-md:focus-visible:outline-bar-active md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-xl md:px-4 md:text-sm ${
               isActive
                 ? "bg-bar-active text-bar-active-ink md:bg-inverse md:text-on-inverse"
                 : "text-bar-ink md:text-muted"

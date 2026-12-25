@@ -1,18 +1,36 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/screen-state";
-import { titleClass } from "@/components/styles";
+import { Suspense } from "react";
 import { getCurrentStore } from "@/server/auth";
+import { Refresh } from "../refresh";
+import { ListLoading, TalkLoading } from "./conversations-loading";
+import { ListScreen, TalkScreen } from "./screens";
 
 export const metadata: Metadata = { title: "Conversas | Mise" };
 
-export default async function ConversationsPage() {
+export default async function ConversationsPage({
+  searchParams,
+}: PageProps<"/conversas">) {
+  const store = await getCurrentStore();
   // The layout explains that the access is not granted yet.
-  if (!(await getCurrentStore())) return null;
+  if (!store) return null;
 
+  const { conversa, lista } = await searchParams;
+  const id = typeof conversa === "string" ? conversa : undefined;
+  const showsAgent = lista === "agente";
   return (
     <>
-      <h1 className={titleClass}>Conversas</h1>
-      <EmptyState icon="chat" title="Em construção" />
+      {/* The key shows the loading when another conversation opens. */}
+      <Suspense
+        key={id ?? ""}
+        fallback={id ? <TalkLoading /> : <ListLoading />}
+      >
+        {id ? (
+          <TalkScreen id={id} showsAgent={showsAgent} segment={store.segment} />
+        ) : (
+          <ListScreen showsAgent={showsAgent} segment={store.segment} />
+        )}
+      </Suspense>
+      <Refresh everySeconds={5} />
     </>
   );
 }

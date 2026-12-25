@@ -26,6 +26,7 @@ import {
   undoBooking,
 } from "@/server/panel/agenda";
 import {
+  countWaiting,
   getConversation,
   handBack,
   listConversations,
@@ -577,13 +578,39 @@ describe("the conversations", () => {
       clientName: "Renata Costa",
       state: "needs_reception",
       handoffReason: "health",
+      // Not the answer of the agent, which only says that it called.
       lastMessage: {
-        author: "agent",
-        body: "Essa dúvida é melhor com a nossa equipe. Já chamei a recepção.",
+        author: "client",
+        body: "Posso fazer a drenagem estando grávida de 3 meses?",
       },
       lastMessageAt: at(-4 * 60 * SECOND).toISOString(),
       agentBusy: false,
     });
+  });
+
+  it("count only what waits for the reception, in the own store", async () => {
+    expect(await countWaiting(demo.userId, NOW)).toBe(2);
+    await takeOver(ana, (await talkOf("Renata Costa")).id, NOW);
+    expect(await countWaiting(demo.userId, NOW)).toBe(1);
+    // The other store has the same example, and nobody touched it.
+    expect(await countWaiting(real.userId, NOW)).toBe(2);
+  });
+
+  it("say which prices come from the table, while they are in it", async () => {
+    const { id } = await talkOf("Renata Costa");
+    const fromTable = async () => {
+      const result = await getConversation(demo.userId, id, NOW);
+      return (
+        result.ok &&
+        result.conversation.messages.map((message) => message.isFromPriceTable)
+      );
+    };
+    expect(await fromTable()).toEqual([false, true, false, false]);
+    await admin.procedure.updateMany({
+      where: { storeId: demo.id, name: "Drenagem" },
+      data: { priceCents: 15_500 },
+    });
+    expect(await fromTable()).toEqual([false, false, false, false]);
   });
 
   it("show when the agent is writing", async () => {
@@ -612,7 +639,12 @@ describe("the conversations", () => {
       ok: true,
       conversation: {
         clientName: "Renata Costa",
-        nextAppointment: "Drenagem, terça-feira, 22/12, às 10:30, com Juliana",
+        nextAppointment: {
+          procedure: "Drenagem",
+          date: "2026-12-22",
+          time: "10:30",
+          status: "pending",
+        },
       },
     });
     expect(result.ok && result.conversation.messages).toHaveLength(4);

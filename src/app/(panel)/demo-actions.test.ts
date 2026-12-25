@@ -41,6 +41,7 @@ const cases: Record<
     who: USER,
     args: 0,
   },
+  countWaiting: { target: conversations.countWaiting, who: USER, args: 0 },
   getConversation: {
     target: conversations.getConversation,
     who: USER,
