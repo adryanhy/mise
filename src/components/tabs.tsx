@@ -61,7 +61,7 @@ export function Tabs({
             aria-current={
               isActive ? (pathname === href ? "page" : "true") : undefined
             }
-            className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-bold max-md:focus-visible:outline-bar-active md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-xl md:px-4 md:text-sm ${
+            className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[length:min(0.6875rem,5.5vw)] font-bold max-md:focus-visible:outline-bar-active md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-xl md:px-4 md:text-sm ${
               isActive
                 ? "bg-bar-active text-bar-active-ink md:bg-inverse md:text-on-inverse"
                 : "text-bar-ink md:text-muted"
@@ -69,8 +69,9 @@ export function Tabs({
           >
             <Icon name={icon} className="size-5.5 md:size-4.5" />
             {label}
+            {/* The number goes up as the letters grow, away from the label. */}
             {href === "/conversas" && waiting > 0 && (
-              <span className="absolute top-1 left-[calc(50%+6px)] grid min-h-4.5 min-w-4.5 place-items-center rounded-full bg-brand px-1 text-[0.6875rem] font-extrabold text-on-brand tabular-nums md:static md:min-h-5 md:min-w-5">
+              <span className="absolute top-[calc(8px-0.25rem)] left-[calc(50%+6px)] grid min-h-4.5 min-w-4.5 place-items-center rounded-full bg-brand px-1 text-[0.6875rem] font-extrabold text-on-brand tabular-nums md:static md:min-h-5 md:min-w-5">
                 {waiting}
                 <span className="sr-only"> para você</span>
               </span>
