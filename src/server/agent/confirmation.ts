@@ -241,11 +241,16 @@ export function offeredTime(
   return date && isAtTime(text, { date, time }) ? { date, time } : null;
 }
 
-/** What "Posso confirmar ...?" and "Posso cancelar ...?" ask for. */
+/**
+ * What "Posso confirmar ...?" and "Posso cancelar ...?" ask for. The message sent
+ * right after a booking asks with 'Para confirmar, é só responder "sim"'.
+ */
 const askedFor = (text: string) =>
-  [...text.matchAll(/\bposso (agendar|confirmar|cancelar)\b/g)].map(
-    ([, action]) => action!,
-  );
+  [
+    ...text.matchAll(
+      /\bposso (agendar|confirmar|cancelar)\b|\bpara (confirmar), e so responder\b/g,
+    ),
+  ].map(([, asked, told]) => (asked ?? told)!);
 
 /** The question "Posso agendar ...?" of the text, as the agent wrote it. */
 export const bookingQuestion = (text: string): string | null =>

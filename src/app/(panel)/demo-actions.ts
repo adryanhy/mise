@@ -111,6 +111,12 @@ export async function sendReminder(appointmentId: string) {
   return send(id, appointmentId);
 }
 
+/** Right after a booking: the same as `sendReminder`, with another text. */
+export async function sendConfirmation(appointmentId: string) {
+  const { id } = await requireUser();
+  return send(id, appointmentId, undefined, "confirmation");
+}
+
 export async function getClinicInfo() {
   const { id } = await requireUser();
   return clinic.getClinicInfo(id);

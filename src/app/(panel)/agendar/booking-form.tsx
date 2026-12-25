@@ -26,7 +26,7 @@ import type { Procedure, Professional } from "@/server/clinic/catalog";
 import {
   bookByReception,
   findFreeSlots,
-  sendReminder,
+  sendConfirmation,
   undoBooking,
 } from "../demo-actions";
 import { ClientField, type ClientChoice } from "./client-field";
@@ -180,24 +180,19 @@ export function BookingForm({
 
   /** The timer and the message go on after this screen closes. */
   function finish(appointmentId: string) {
-    // The reminder ends the right to undo, so it waits. When the tab closes
+    let isUndone = false;
+    const showFailure = () => {
+      // A slow undo can end after the timer: then there is nothing to confirm.
+      if (isUndone) return;
+      showToast({ text: "A confirmação não foi enviada", icon: "alert" });
+    };
+    // The message ends the right to undo, so it waits. When the tab closes
     // before, it is not sent.
     const timer = asksConfirmation
       ? setTimeout(() => {
-          sendReminder(appointmentId).then(
-            (sent) => {
-              if (sent.ok) router.refresh();
-              else
-                showToast({
-                  text: "A confirmação não foi enviada",
-                  icon: "alert",
-                });
-            },
-            () =>
-              showToast({
-                text: "A confirmação não foi enviada",
-                icon: "alert",
-              }),
+          sendConfirmation(appointmentId).then(
+            (sent) => (sent.ok ? router.refresh() : showFailure()),
+            showFailure,
           );
         }, CONFIRMATION_MS)
       : undefined;
@@ -210,6 +205,7 @@ export function BookingForm({
         onPress: async () => {
           const undone = await undoBooking(appointmentId).catch(() => null);
           if (undone?.ok) {
+            isUndone = true;
             clearTimeout(timer);
             router.refresh();
           }

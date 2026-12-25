@@ -166,7 +166,7 @@ Nunca envie o arquivo `.env` para o repositório.
 ## Atendente com IA
 
 - O código fica em `src/server/agent/`. A IA só age pelas ferramentas de `tools.ts`, sempre para a cliente da conversa, e só agenda um horário que o atendente já escreveu e a cliente aceitou.
-- `sendReminder` escreve o lembrete na conversa e pergunta se a cliente confirma. A resposta só muda o último atendimento lembrado, enquanto estiver pendente. Uma resposta clara vale mesmo se a IA esquecer a ferramenta. Um "não vou" cancela e passa a conversa para a recepção. Se não ficar claro, o atendente pergunta de novo.
+- `sendReminder` escreve o lembrete na conversa e pergunta se a cliente confirma. Logo depois de um agendamento da recepção, a mensagem tem outro texto e segue as mesmas regras. A resposta só muda o último atendimento lembrado, enquanto estiver pendente. Uma resposta clara vale mesmo se a IA esquecer a ferramenta. Um "não vou" cancela e passa a conversa para a recepção. Se não ficar claro, o atendente pergunta de novo.
 - O agendamento, a confirmação ou o cancelamento e o texto que avisa a cliente são gravados juntos: ou os dois, ou nenhum. O servidor escreve esse texto, e a IA não é chamada de novo.
 - Se a cliente aceitou com clareza o horário oferecido, o servidor agenda mesmo que a IA esqueça a ferramenta. Se a IA escrever "agendado" sem nada na agenda, a cliente recebe a pergunta de novo, uma vez, e depois a recepção.
 - Cada loja tem um limite de respostas por dia (`AGENT_DAILY_LIMIT`). Acima dele, a conversa vai para a recepção sem chamar a IA. O limite conta respostas, e cada uma pode fazer até 5 chamadas à IA: com 200, são no máximo 1.000 por dia. O "Recomeçar demo" não zera a conta.

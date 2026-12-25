@@ -6,7 +6,7 @@ import { ACTIVE_STATUSES } from "@/server/schedule/slots";
 import { lockStore } from "@/server/store/lock";
 import { withUserStore, type Tx } from "@/server/with-store";
 import type { Choice } from "./confirmation";
-import { describeBooking } from "./dates";
+import { dayLabel, describeBooking } from "./dates";
 import { addMessage } from "./messages";
 
 export type Booked = {
@@ -43,15 +43,30 @@ function describe(startsAt: Date, procedure: string, professional: string) {
   return { ...choice, summary: describeBooking(choice) };
 }
 
+/** The day before the appointment, or right after the reception booked it. */
+export type ReminderKind = "reminder" | "confirmation";
+
+/** `wasAnswered` must find the question in both, or a "sim" changes nothing. */
+function reminderText(
+  kind: ReminderKind,
+  booking: ReturnType<typeof describe>,
+): string {
+  const { procedure, professional, date, time, summary } = booking;
+  return kind === "confirmation"
+    ? `Oi! Reservei seu horário: ${procedure} com ${professional}, ${dayLabel(date)} às ${time}. Para confirmar, é só responder "sim".`
+    : `Olá! Passando para lembrar do seu horário. Posso confirmar ${summary}?`;
+}
+
 /**
  * Asks the client to confirm an appointment, in the last conversation or in a
  * new one. Only for a pending one that has not started. A second call changes
- * nothing. `userId` always comes from `requireUser`.
+ * nothing, whatever the `kind`, which only changes the text. `userId` always comes from `requireUser`.
  */
 export async function sendReminder(
   userId: string,
   appointmentId: string,
   now: Date = new Date(),
+  kind: ReminderKind = "reminder",
 ): Promise<SendReminderResult> {
   if (!z.uuid().safeParse(appointmentId).success) {
     return { ok: false, error: "NOT_FOUND" };
@@ -80,7 +95,7 @@ export async function sendReminder(
         data: { storeId, clientId, lastMessageAt: now },
         select: { id: true },
       }));
-    const { summary } = describe(
+    const booking = describe(
       startsAt,
       offer.procedure.name,
       offer.professional.name,
@@ -91,7 +106,7 @@ export async function sendReminder(
         storeId,
         conversationId: conversation.id,
         author: "agent",
-        body: `Olá! Passando para lembrar do seu horário. Posso confirmar ${summary}?`,
+        body: reminderText(kind, booking),
       },
       now,
     );

@@ -29,10 +29,13 @@ const USER = "session-user";
 const AUTHOR = { id: USER, name: "Ana" };
 
 type Action = (...args: unknown[]) => Promise<unknown>;
-/** The function of the server behind each action, and what it gets first. */
+/**
+ * The function of the server behind each action, what it gets first, and what
+ * the action itself adds after the values of the browser.
+ */
 const cases: Record<
   keyof typeof actions,
-  { target: unknown; who: unknown; args: number }
+  { target: unknown; who: unknown; args: number; fixed?: unknown[] }
 > = {
   resetDemo: { target: resetStore, who: USER, args: 0 },
   getDayAgenda: { target: agenda.getDayAgenda, who: USER, args: 1 },
@@ -63,6 +66,12 @@ const cases: Record<
   undoBooking: { target: agenda.undoBooking, who: USER, args: 1 },
   markMissed: { target: agenda.markMissed, who: USER, args: 1 },
   sendReminder: { target: sendReminder, who: USER, args: 1 },
+  sendConfirmation: {
+    target: sendReminder,
+    who: USER,
+    args: 1,
+    fixed: [undefined, "confirmation"],
+  },
   getClinicInfo: { target: clinic.getClinicInfo, who: USER, args: 0 },
   updatePrice: { target: clinic.updatePrice, who: USER, args: 2 },
   updateHours: { target: updateScheduleSettings, who: USER, args: 1 },
@@ -73,6 +82,7 @@ const all = Object.entries(cases).map(([name, item]) => ({
   target: vi.mocked(item.target as Action),
   who: item.who,
   args: ["a", "b"].slice(0, item.args),
+  fixed: item.fixed ?? [],
 }));
 
 beforeEach(() => {
@@ -97,12 +107,12 @@ describe("every action of the panel", () => {
 
   it.each(all)(
     "$name takes only its own values from the browser",
-    async ({ action, target, who, args }) => {
+    async ({ action, target, who, args, fixed }) => {
       // A forged call can send any argument, also the clock of the functions.
       const forged = [...args, "forged", new Date(0), { id: "other-user" }];
 
       expect(await action(...forged)).toEqual({ ok: true });
-      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...args);
+      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...args, ...fixed);
     },
   );
 });

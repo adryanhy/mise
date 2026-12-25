@@ -148,6 +148,17 @@ describe("wasAnswered", () => {
     expect(statusFor(CONFIRM, answer)).toEqual(["confirmed"]);
   });
 
+  it("takes the message sent right after a booking as the same question", () => {
+    const booked =
+      'Oi! Reservei seu horário: Peeling químico com Juliana, terça-feira, 29/12 às 14:00. Para confirmar, é só responder "sim".';
+    expect(statusFor(booked, "sim")).toEqual(["confirmed"]);
+    expect(statusFor(booked, "não vou poder ir")).toEqual(["cancelled"]);
+    expect(statusFor(booked, "não sei")).toEqual([]);
+    expect(statusFor(booked.replace("14:00", "15:00"), "sim")).toEqual([]);
+    // It never asks for a new booking.
+    expect(wasOffered({ offer: booked, answer: "sim" }, choice)).toBe(false);
+  });
+
   it.each([
     "não vou",
     "não posso",

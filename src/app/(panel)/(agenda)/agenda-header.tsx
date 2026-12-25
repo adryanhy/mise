@@ -20,15 +20,18 @@ export function AgendaHeader({
 }) {
   const isToday = date === businessNow(new Date()).date;
   return (
-    <div className="flex items-end justify-between gap-3 px-1">
-      <h1 className={`min-w-0 ${displayClass}`}>
+    <div className="flex flex-wrap items-end gap-3 px-1">
+      {/* The limit keeps "Segunda" in one line when the text is at 200%. */}
+      <h1
+        className={`-mr-3 min-w-0 ${displayClass} text-[length:min(var(--text-display),18vw)]!`}
+      >
         <span className={overtitleClass}>{longDate(date)}</span>
         {isToday ? "Hoje" : weekdayTitle(date)}
       </h1>
       <Link
         href={bookHref}
         aria-label="Novo agendamento"
-        className={roundButtonClass[isSoft ? "soft" : "ink"]}
+        className={`ml-auto ${roundButtonClass[isSoft ? "soft" : "ink"]}`}
       >
         <Icon name="plus" className="size-5.5" />
       </Link>
