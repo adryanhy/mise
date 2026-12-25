@@ -9,22 +9,24 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 - Um id de outra loja responde `NOT_FOUND`, igual a um id que não existe.
 - As entradas são conferidas no servidor, com zod. Um erro esperado volta como `{ ok: false, error }`, sem exceção.
 - Todo instante (`startsAt`, `createdAt`, `lastMessageAt`...) é texto ISO em UTC. Datas (`date`) são `AAAA-MM-DD` e horas (`time`) são `HH:MM`, em São Paulo.
-- O Next.js executa as ações de uma página uma de cada vez. Enquanto `sendAsClient` espera a IA (até 20 s), uma leitura pedida pelo navegador espera também. `/demo/tecnico` atualiza com `router.refresh()`. Se uma tela precisar ler durante a resposta, crie uma rota GET com o mesmo login.
+- O Next.js executa as ações de uma página uma de cada vez. Por isso a cliente da simulação usa uma rota, e não uma ação: a IA leva até 20 s para responder, e o painel continua a atualizar.
 
 ## Só na demonstração
 
-`resetDemo`, `sendAsClient` e `getClientView` exigem `DEMO_MODE="true"` e uma loja marcada com `is_demo`. Sem um dos dois, respondem `DISABLED`. As outras valem para qualquer loja.
+`resetDemo` e a rota da simulação exigem `DEMO_MODE="true"` e uma loja marcada com `is_demo`. Sem um dos dois, respondem `DISABLED`. O Modo apresentação segue a mesma regra. As outras valem para qualquer loja.
 
 ## Cliente (simulação)
 
-| Ação                                         | Resposta                                   | Erros                                               |
-| -------------------------------------------- | ------------------------------------------ | --------------------------------------------------- |
-| `sendAsClient(conversationId \| null, text)` | `{ ok, conversationId, reply, handedOff }` | `INVALID`, `NOT_FOUND`, `BUSY`, `LIMIT`, `DISABLED` |
-| `getClientView(conversationId)`              | `{ ok, view: { messages, agentBusy } }`    | `NOT_FOUND`, `DISABLED`                             |
+A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunca guardado em cache. O `POST` só aceita a origem do próprio endereço.
 
+| Pedido                          | Resposta (200)                          | Erros                                                                |
+| ------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
+| `POST { conversationId, text }` | `{ ok, conversationId }`                | `INVALID` 400, `NOT_FOUND` e `DISABLED` 404, `BUSY` 409, `LIMIT` 429 |
+| `GET ?conversa=<id>`            | `{ ok, view: { messages, agentBusy } }` | `NOT_FOUND` e `DISABLED` 404                                         |
+
+- Sem login: 401. O `POST` responde quando o atendente termina; a resposta dele chega pelo `GET`.
 - `text`: 1 a 500 caracteres, sem contar espaços nas pontas.
-- Com `null`, cria a cliente ("Cliente da demo 1", "2"...) com telefone fictício e a conversa. São até 30 clientes até o próximo "Recomeçar demo"; depois, `LIMIT`.
-- `reply` vazio: a recepção está com a conversa, ou assumiu durante a resposta.
+- Com `null`, cria a cliente ("Cliente da demo", "Cliente da demo 2"...) com telefone fictício e a conversa. São até 30 clientes até o próximo "Recomeçar demo"; depois, `LIMIT`.
 - `BUSY`: o atendente ainda responde a mensagem anterior. `LIMIT`: mais de 10 mensagens por minuto ou 100 por dia da mesma cliente.
 - `view.messages`: `{ id, from: "client" | "business", body, createdAt }`. As mensagens da recepção aparecem como do estúdio, sem nome. Os eventos do painel não aparecem.
 
@@ -52,6 +54,7 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 | Ação                              | Resposta                                  | Erros                                                                    |
 | --------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
 | `getDayAgenda(date)`              | `{ ok, date, openDays, appointments }`    | `INVALID`                                                                |
+| `getNewBooking()`                 | `{ id, date, time }` ou `null`            |                                                                          |
 | `searchClients(query)`            | `{ ok, clients: { id, name, phone }[] }`  | `INVALID`                                                                |
 | `findFreeSlots(query)`            | `{ ok, slots }`                           | `INVALID`                                                                |
 | `bookByReception(input)`          | `{ ok, appointmentId, startsAt, endsAt }` | `INVALID`, `NOT_FOUND` e os de `book` (`SLOT_TAKEN`, `NOT_QUALIFIED`...) |
@@ -64,6 +67,7 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 - `appointments`: `{ id, startsAt, endsAt, time, clientName, procedure, professional, status, packageLabel, reminderSentAt, source, isNew, conversationId, handoffReason }`, de todos os status, por horário. `packageLabel` já vem com a palavra do segmento ("sessão 4 de 10"). `source`: `"agent"` quando o atendente de IA agendou e `"reception"` nos outros casos, também nos horários que vêm com o exemplo, menos o da Larissa, que o atendente agendou na conversa dela. `isNew`: agendado pelo atendente há menos de 30 segundos. `handoffReason` só vem enquanto a conversa espera a recepção.
 - `searchClients`: parte do nome ou do telefone, até 80 caracteres. Devolve até 10. Vazio devolve as primeiras.
 - `findFreeSlots`: `{ procedureId, professionalId?, date }`.
+- `getNewBooking`: o último horário que o atendente agendou há menos de 30 segundos, para o aviso do Modo apresentação.
 - `bookByReception`: `{ client, procedureId, professionalId, startsAt }`. `client` é `{ id }` ou `{ name, phone }`. Uma cliente nova só é gravada junto com o agendamento. O horário precisa ser um dos que `findFreeSlots` devolve.
 - `undoBooking` apaga o registro. Só vale para agendamento da recepção, pendente, com menos de 10 segundos e sem lembrete enviado. A cliente nova, salva junto com ele, também é apagada, se não tiver outro atendimento nem conversa.
 - `markMissed` só vale depois do horário do atendimento. `sendReminder`, só antes, e só uma vez.

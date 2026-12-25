@@ -1,15 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormError } from "@/components/form-error";
-import { Icon } from "@/components/icon";
 import { Sheet } from "@/components/sheet";
 import { buttonClass } from "@/components/styles";
 import { useToast } from "@/components/toast";
 import { resetDemo } from "../demo-actions";
-import { rowClass } from "./list";
 
-export function RestartDemo() {
+/** The button, with `className` and `children`, and the question that it asks. */
+export function RestartDemo({
+  className,
+  children,
+  onDone,
+}: {
+  className: string;
+  children: ReactNode;
+  onDone?: () => void;
+}) {
   const showToast = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
@@ -34,6 +41,7 @@ export function RestartDemo() {
         text: "Demo recomeçada. Os dados de exemplo voltaram.",
         icon: "check",
       });
+      onDone?.();
     }
   }
 
@@ -46,15 +54,9 @@ export function RestartDemo() {
           if (!isRestarting) setHasFailed(false);
           setIsOpen(true);
         }}
-        className={rowClass}
+        className={className}
       >
-        <Icon name="retry" className="size-5 text-miss-ink" />
-        <span className="min-w-0">
-          <span className="block font-bold text-miss-ink">Recomeçar demo</span>
-          <span className="block text-cap text-muted">
-            Volta agenda e conversas ao exemplo
-          </span>
-        </span>
+        {children}
       </button>
       <Sheet
         isOpen={isOpen}

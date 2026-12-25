@@ -51,6 +51,14 @@
   --radius-block: var(--r-block);
   --radius-bar: var(--r-bar);
   --shadow-bar: var(--shadow-bar);
+
+  /* A row that has just arrived stands out for 2 seconds. */
+  --animate-new: new-row 2s step-end;
+  @keyframes new-row {
+    from {
+      background: var(--brand-soft);
+    }
+  }
 }
 
 @layer base {

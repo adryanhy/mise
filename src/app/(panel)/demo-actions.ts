@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { sendReminder as send } from "@/server/agent/reminder";
 import { requireAuthor, requireUser } from "@/server/auth";
 import * as clinic from "@/server/clinic/edit";
-import * as simulation from "@/server/demo/client";
 import { resetStore, type ResetDemoResult } from "@/server/demo/reset";
 import * as agenda from "@/server/panel/agenda";
 import * as conversations from "@/server/panel/conversations";
@@ -27,6 +26,12 @@ export async function getDayAgenda(date: string) {
   return agenda.getDayAgenda(id, date);
 }
 
+/** For the presentation: what the agent has just booked. */
+export async function getNewBooking() {
+  const { id } = await requireUser();
+  return agenda.getNewBooking(id);
+}
+
 export async function listConversations() {
   const { id } = await requireUser();
   return conversations.listConversations(id);
@@ -40,19 +45,6 @@ export async function countWaiting() {
 export async function getConversation(conversationId: string) {
   const { id } = await requireUser();
   return conversations.getConversation(id, conversationId);
-}
-
-export async function getClientView(conversationId: string) {
-  const { id } = await requireUser();
-  return simulation.getClientView(id, conversationId);
-}
-
-export async function sendAsClient(
-  conversationId: string | null,
-  text: string,
-) {
-  const { id } = await requireUser();
-  return simulation.sendAsClient(id, conversationId, text);
 }
 
 export async function takeOver(conversationId: string) {

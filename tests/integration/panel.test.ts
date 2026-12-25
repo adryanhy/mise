@@ -21,6 +21,7 @@ import {
   bookByReception,
   findFreeSlots,
   getDayAgenda,
+  getNewBooking,
   markMissed,
   searchClients,
   undoBooking,
@@ -348,6 +349,12 @@ describe("getDayAgenda", () => {
         .map((item) => item.isNew);
     expect(await isNew(29 * SECOND)).toEqual([true, false]);
     expect(await isNew(30 * SECOND)).toEqual([false, false]);
+    expect(await getNewBooking(demo.userId, at(29 * SECOND))).toMatchObject({
+      date: DAY,
+      time: "10:00",
+    });
+    expect(await getNewBooking(demo.userId, at(30 * SECOND))).toBeNull();
+    expect(await getNewBooking(real.userId, at(29 * SECOND))).toBeNull();
     // Who booked it stays.
     const { appointments } = await agendaOf(DAY, at(30 * SECOND));
     expect(
@@ -578,7 +585,7 @@ describe("the conversations", () => {
     expect(list.map(({ clientName, state }) => [clientName, state])).toEqual([
       ["Renata Costa", "needs_reception"],
       ["Paula Ribeiro", "needs_reception"],
-      ["Cliente da demo 1", "agent"],
+      ["Cliente da demo", "agent"],
       ["Larissa Melo", "agent"],
     ]);
     expect(list[0]).toEqual({
@@ -742,7 +749,7 @@ describe("the simulated client", () => {
     const sent = await sendAsClient(demo.userId, null, " Oi ", NOW);
     if (!sent.ok) throw new Error(sent.error);
     const id = sent.conversationId;
-    expect(await clientOf("Cliente da demo 1")).toMatchObject({
+    expect(await clientOf("Cliente da demo")).toMatchObject({
       phone: "(11) 90000-0011",
     });
     await takeOver(ana, id, at(1));
@@ -774,7 +781,7 @@ describe("the simulated client", () => {
     await Promise.all(
       ["Oi", "Olá"].map((text) => sendAsClient(demo.userId, null, text, NOW)),
     );
-    await clientOf("Cliente da demo 1");
+    await clientOf("Cliente da demo");
     await clientOf("Cliente da demo 2");
   });
 
@@ -784,7 +791,7 @@ describe("the simulated client", () => {
     await admin.client.create({ data });
     await sendAsClient(demo.userId, null, "Oi", NOW);
     await sendAsClient(demo.userId, null, "Oi", NOW);
-    await clientOf("Cliente da demo 1");
+    await clientOf("Cliente da demo");
     expect(await clientOf("Cliente da demo 3")).toMatchObject({
       phone: "(11) 90000-0013",
     });
@@ -794,7 +801,7 @@ describe("the simulated client", () => {
     await admin.client.createMany({
       data: Array.from({ length: 30 }, (_, index) => ({
         storeId: demo.id,
-        name: `Cliente da demo ${index + 1}`,
+        name: index === 0 ? "Cliente da demo" : `Cliente da demo ${index + 1}`,
         phone: "(11) 90000-0011",
       })),
     });

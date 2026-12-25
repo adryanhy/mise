@@ -47,20 +47,6 @@ export function toScheduleForm(settings: {
   };
 }
 
-export function readScheduleForm(formData: FormData): ScheduleForm {
-  const read = (field: string) => {
-    const value = formData.get(field);
-    return typeof value === "string" ? value : "";
-  };
-  return {
-    scheduleUpdatedAt: read("scheduleUpdatedAt"),
-    weekdays: WEEKDAYS.map((weekday) => ({
-      opensAt: read(`opensAt-${weekday}`),
-      closesAt: read(`closesAt-${weekday}`),
-    })),
-  };
-}
-
 /** Turns the text of the form into the input of `scheduleSettingsSchema`. */
 export function toScheduleInput(form: ScheduleForm) {
   return {

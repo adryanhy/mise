@@ -12,8 +12,10 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "@/components/icon";
+import { StatusPill } from "@/components/status-pill";
 import { buttonClass, subtitleClass } from "@/components/styles";
 import { useToast } from "@/components/toast";
+import { Typing } from "@/components/typing";
 import type { ConversationDetail } from "@/server/panel/conversations";
 import {
   handBack,
@@ -31,8 +33,9 @@ const NOTHING: string[] = [];
 export function Talk({
   id,
   back,
+  isBeside,
   clientName,
-  appointment,
+  details,
   state,
   agentBusy,
   handoff,
@@ -41,9 +44,11 @@ export function Talk({
 }: {
   id: string;
   back: string;
+  /** Next to the list, in the presentation. */
+  isBeside: boolean;
   clientName: string;
   /** "Drenagem hoje, 10:30 · Pendente" */
-  appointment: string;
+  details: string;
   state: ConversationDetail["state"];
   agentBusy: boolean;
   handoff: { title: string; text: string };
@@ -127,46 +132,79 @@ export function Talk({
   }
 
   const isYours = state === "with_reception";
+  // Next to the list, the title of the page is the one of the list.
+  const Title = isBeside ? "h2" : "h1";
   return (
-    <div className={talkClass}>
-      <div className="flex flex-none items-center gap-2.5 border-b border-line py-2 pr-3.5 pl-1.5 md:px-0">
-        <Link
-          href={back}
-          aria-label="Voltar para as conversas"
-          className="grid size-[44px] flex-none place-items-center rounded-full"
+    <div className={isBeside ? "flex h-full flex-col" : talkClass}>
+      {/* Next to the list, a call takes this place: the list has the name. */}
+      {!(isBeside && state === "needs_reception") && (
+        <div
+          className={`flex flex-none items-center border-b border-line ${isBeside ? "flex-wrap gap-3 pb-3" : "gap-2.5 py-2 pr-3.5 pl-1.5 md:px-0"}`}
         >
-          <Icon name="back" className="size-5.5" />
-        </Link>
-        <Avatar name={clientName} />
-        <div className="min-w-0 flex-1">
-          <h1 ref={title} tabIndex={-1} className="font-bold outline-hidden">
-            {clientName}
-          </h1>
-          <p className="text-cap text-muted tabular-nums">{appointment}</p>
+          {!isBeside && (
+            <Link
+              href={back}
+              aria-label="Voltar para as conversas"
+              className="grid size-[44px] flex-none place-items-center rounded-full"
+            >
+              <Icon name="back" className="size-5.5" />
+            </Link>
+          )}
+          <Avatar name={clientName} />
+          <div className={isBeside ? "flex-[1_1_11rem]" : "min-w-0 flex-1"}>
+            <Title
+              ref={title}
+              tabIndex={-1}
+              className="font-bold outline-hidden"
+            >
+              {clientName}
+            </Title>
+            <p className="text-cap text-muted tabular-nums">{details}</p>
+          </div>
+          {isBeside && (
+            <>
+              <StatusPill
+                tone={isYours ? "neutral" : "ok"}
+                icon={isYours ? "person" : "agent"}
+              >
+                {isYours ? "Com você" : "Com o agente"}
+              </StatusPill>
+              <button
+                type="button"
+                onClick={isYours ? giveBack : take}
+                disabled={isChanging}
+                className={`${buttonClass.small} disabled:opacity-60`}
+              >
+                {isYours ? "Devolver ao agente" : "Assumir conversa"}
+              </button>
+            </>
+          )}
         </div>
-      </div>
+      )}
 
       {state === "needs_reception" ? (
         <section
           aria-label="O agente chamou você"
-          className="on-brand mx-3.5 mt-3 flex-none rounded-block bg-brand px-4.5 py-4 text-on-brand md:mx-0"
+          className={`on-brand flex-none rounded-block bg-brand px-4.5 py-4 text-on-brand ${isBeside ? "flex flex-wrap items-center gap-x-4" : "mx-3.5 mt-3 md:mx-0"}`}
         >
-          <p className="flex items-center gap-1.5 text-cap font-bold">
-            <Icon name="alert" />
-            {handoff.title}
-          </p>
-          <h2 className={`mt-1 ${subtitleClass}`}>O agente chamou você</h2>
-          <p className="mt-1.5 text-sm">{handoff.text}</p>
+          <div className="flex-[1_1_12rem]">
+            <p className="flex items-center gap-1.5 text-cap font-bold">
+              <Icon name="alert" />
+              {handoff.title}
+            </p>
+            <h2 className={`mt-1 ${subtitleClass}`}>O agente chamou você</h2>
+            <p className="mt-1.5 text-sm">{handoff.text}</p>
+          </div>
           <button
             type="button"
             onClick={take}
             disabled={isChanging}
-            className={`mt-3.5 w-full ${buttonClass.onBrand}`}
+            className={`${isBeside ? "my-1" : "mt-3.5 w-full"} ${buttonClass.onBrand}`}
           >
             Assumir conversa
           </button>
         </section>
-      ) : isYours ? (
+      ) : isBeside ? null : isYours ? (
         <Band
           icon="person"
           title="Com você agora"
@@ -194,7 +232,9 @@ export function Talk({
         tabIndex={0}
         className="flex min-h-48 flex-1 flex-col-reverse overflow-y-auto"
       >
-        <div className="flex flex-col gap-1.5 px-3.5 py-3 md:px-0">
+        <div
+          className={`flex flex-col gap-1.5 px-3.5 py-3 md:px-0 ${isBeside ? "[--bubble:66%]" : ""}`}
+        >
           <Messages messages={messages} clientName={clientName} />
           {failed.map((item) => (
             <Unsent
@@ -206,6 +246,12 @@ export function Talk({
           {sending.map((text, index) => (
             <Unsent key={`sending-${index}`} text={text} />
           ))}
+          {isBeside && agentBusy && (
+            <Typing
+              label="O agente está digitando"
+              className="self-end rounded-br-[4px]"
+            />
+          )}
         </div>
       </div>
 

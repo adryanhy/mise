@@ -1,4 +1,4 @@
-// Loaded before the application starts (see demo-tecnico.test.ts). It answers in
+// Loaded before the application starts (see presentation.test.ts). It answers in
 // the place of the AI, so the tests cost nothing and always get the same answer.
 const realFetch = globalThis.fetch;
 

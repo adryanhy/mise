@@ -24,6 +24,8 @@ export type Row = {
   /** "yours" is what the reception took, and "solved" is of the agent today. */
   kind: "waiting" | "yours" | "solved" | "agent";
   pill: string | null;
+  /** Open next to the list, in the presentation. */
+  isOpen?: boolean;
 };
 
 const plain = (text: string) =>
@@ -57,7 +59,11 @@ export function ConversationList({
       {/* With very large letters, the button goes below the title, and the
           title uses the margin of the page, to keep its word in one piece. */}
       <div className="flex flex-wrap items-end gap-3 px-1">
-        <h1 className={`-mr-3 min-w-0 ${titleClass}`}>Conversas</h1>
+        <h1
+          className={`-mr-3 min-w-0 ${titleClass} text-[length:min(var(--text-title),15vw)]!`}
+        >
+          Conversas
+        </h1>
         <button
           ref={searchButton}
           type="button"
@@ -210,10 +216,12 @@ function Rows({ rows }: { rows: Row[] }) {
         <li key={row.id}>
           <Link
             href={row.href}
-            className="flex gap-3 rounded-item px-1 py-3 hover:bg-surface-2 md:px-3"
+            aria-current={row.isOpen ? "true" : undefined}
+            className="flex flex-wrap gap-3 rounded-item px-1 py-3 -outline-offset-2 outline-ink hover:bg-surface-2 aria-[current]:bg-surface-2 aria-[current]:*:first:bg-surface aria-[current]:not-focus-visible:outline-2 md:px-3"
           >
             <Avatar name={row.name} />
-            <span className="min-w-0 flex-1">
+            {/* Goes below the avatar with very large letters. */}
+            <span className="min-w-0 flex-[1_1_8rem]">
               <span className="flex flex-wrap justify-between gap-x-2">
                 <span className="min-w-0 font-bold">{row.name}</span>
                 <span className="text-badge font-semibold text-muted tabular-nums">

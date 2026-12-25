@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCurrentStore } from "@/server/auth";
+import { isPresenting } from "@/server/presentation";
 import { Refresh } from "../refresh";
-import { ListLoading, TalkLoading } from "./conversations-loading";
-import { ListScreen, TalkScreen } from "./screens";
+import {
+  ColumnsLoading,
+  ListLoading,
+  TalkLoading,
+} from "./conversations-loading";
+import { ColumnsScreen, ListScreen, TalkScreen } from "./screens";
 
 export const metadata: Metadata = { title: "Conversas | Mise" };
 
@@ -16,6 +21,18 @@ export default async function ConversationsPage({
 
   const { conversa, lista } = await searchParams;
   const id = typeof conversa === "string" ? conversa : undefined;
+  if (await isPresenting()) {
+    return (
+      <Suspense fallback={<ColumnsLoading />}>
+        <ColumnsScreen
+          id={id}
+          list={typeof lista === "string" ? lista : undefined}
+          segment={store.segment}
+        />
+      </Suspense>
+    );
+  }
+
   const showsAgent = lista === "agente";
   return (
     <>

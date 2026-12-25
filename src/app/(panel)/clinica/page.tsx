@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/icon";
 import { overtitleClass, titleClass } from "@/components/styles";
 import { ThemeChoice } from "@/components/theme-choice";
 import { weekHours } from "@/lib/day-text";
@@ -6,9 +7,11 @@ import { getEnv } from "@/lib/env";
 import { initials } from "@/lib/talk-text";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
+import { isPresenting } from "@/server/presentation";
+import { endPresentation, startPresentation } from "../apresentacao/actions";
 import { getClinicInfo } from "../demo-actions";
 import { SignOut } from "../sign-out";
-import { groupClass, headingClass, noteClass, Row } from "./list";
+import { groupClass, headingClass, noteClass, Row, rowClass } from "./list";
 import { RestartDemo } from "./restart-demo";
 
 export const metadata: Metadata = { title: "Clínica | Mise" };
@@ -25,6 +28,7 @@ export default async function ClinicPage({
   const { t } = getTerms(store.segment);
   // The same rule as the reset, which checks it again.
   const isDemo = store.isDemo && getEnv().DEMO_MODE;
+  const isOn = await isPresenting();
   const address = [clinic.addressLine, clinic.addressDistrict]
     .filter(Boolean)
     .join(" · ");
@@ -106,7 +110,36 @@ export default async function ClinicPage({
             Demonstração
           </h2>
           <div className={groupClass}>
-            <RestartDemo />
+            <form action={isOn ? endPresentation : startPresentation}>
+              <button type="submit" className={rowClass}>
+                <Icon name="chat" className="size-5" />
+                <span className="min-w-0">
+                  <span className="block font-bold">
+                    {isOn
+                      ? "Sair do modo apresentação"
+                      : "Abrir modo apresentação"}
+                  </span>
+                  <span className="block text-cap text-muted">
+                    {isOn
+                      ? "Volta ao painel de sempre"
+                      : "Conversa e painel lado a lado, no notebook"}
+                  </span>
+                </span>
+              </button>
+            </form>
+            <div>
+              <RestartDemo className={rowClass}>
+                <Icon name="retry" className="size-5 text-miss-ink" />
+                <span className="min-w-0">
+                  <span className="block font-bold text-miss-ink">
+                    Recomeçar demo
+                  </span>
+                  <span className="block text-cap text-muted">
+                    Volta agenda e conversas ao exemplo
+                  </span>
+                </span>
+              </RestartDemo>
+            </div>
           </div>
         </section>
       )}

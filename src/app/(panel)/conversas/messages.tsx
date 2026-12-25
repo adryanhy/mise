@@ -13,7 +13,9 @@ export type TalkMessage = {
   isFromPriceTable: boolean;
 };
 
-const bubble = "max-w-[82%] rounded-item px-3 py-2.25 text-[0.9375rem]";
+// The width is another one in the presentation.
+const bubble =
+  "max-w-[var(--bubble,82%)] rounded-item px-3 py-2.25 text-[0.9375rem]";
 const bubbles = {
   client: `${bubble} self-start rounded-bl-[4px] border-[1.5px] border-line bg-surface`,
   agent: `${bubble} self-end rounded-br-[4px] bg-surface-2`,

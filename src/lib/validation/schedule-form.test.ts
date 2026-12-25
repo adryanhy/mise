@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { scheduleSettingsSchema } from "./schedule";
 import {
   isOpen,
-  readScheduleForm,
   toFormErrors,
   toScheduleForm,
   toScheduleInput,
@@ -38,16 +37,12 @@ describe("toScheduleForm", () => {
   });
 });
 
-describe("readScheduleForm and toScheduleInput", () => {
-  it("reads the seven days by weekday, and ignores other fields", () => {
-    const data = new FormData();
-    data.set("scheduleUpdatedAt", VERSION);
-    data.set("opensAt-3", "08:30");
-    data.set("closesAt-3", "17:00");
-    data.set("storeId", "forged");
-    data.set("opensAt-7", "08:00");
+describe("toScheduleInput", () => {
+  it("numbers the seven days, and a day without hours is closed", () => {
+    const form = scheduleForm();
+    form.weekdays[3] = { opensAt: "08:30", closesAt: "17:00" };
 
-    const input = toScheduleInput(readScheduleForm(data));
+    const input = toScheduleInput(form);
 
     expect(input).toEqual({
       scheduleUpdatedAt: VERSION,

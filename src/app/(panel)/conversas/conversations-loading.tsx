@@ -1,5 +1,6 @@
 import { Loading, Skeleton } from "@/components/skeleton";
 import { titleClass } from "@/components/styles";
+import { Columns } from "./columns";
 import { talkClass } from "./talk-class";
 
 /** With the real heights, so that nothing jumps when the list arrives. */
@@ -7,7 +8,11 @@ export function ListLoading() {
   return (
     <>
       <div className="flex min-h-12 items-end px-1">
-        <h1 className={`-mr-3 ${titleClass}`}>Conversas</h1>
+        <h1
+          className={`-mr-3 ${titleClass} text-[length:min(var(--text-title),15vw)]!`}
+        >
+          Conversas
+        </h1>
       </div>
       <Loading label="Carregando as conversas">
         <div className="mt-3 flex gap-1.5">
@@ -50,5 +55,14 @@ export function TalkLoading() {
         </div>
       </Loading>
     </div>
+  );
+}
+
+/** The list and the conversation, in the presentation. */
+export function ColumnsLoading() {
+  return (
+    <Columns list={<ListLoading />}>
+      <TalkLoading />
+    </Columns>
   );
 }

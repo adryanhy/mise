@@ -57,17 +57,18 @@ async function startConversation(
 ): Promise<string | null> {
   const prefix = getTerms(segment).t("cliente_demo");
   const existing = await tx.client.findMany({
-    where: { storeId, name: { startsWith: `${prefix} ` } },
+    where: { storeId, name: { startsWith: prefix } },
     select: { name: true },
   });
   const names = new Set(existing.map(({ name }) => name));
   // The first free one: the cleanup can erase number 1 and keep number 2.
   let number = 1;
-  while (names.has(`${prefix} ${number}`)) number++;
+  const name = () => (number === 1 ? prefix : `${prefix} ${number}`);
+  while (names.has(name())) number++;
   if (number > MAX_CLIENTS) return null;
   const phone = `(11) 90000-${String(FIRST_PHONE + number - 1).padStart(4, "0")}`;
   const { id: clientId } = await tx.client.create({
-    data: { storeId, name: `${prefix} ${number}`, phone },
+    data: { storeId, name: name(), phone },
     select: { id: true },
   });
   const { id } = await tx.conversation.create({

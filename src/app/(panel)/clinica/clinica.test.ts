@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCurrentStore } from "@/server/auth";
+import { isPresenting } from "@/server/presentation";
 import { getClinicInfo } from "../demo-actions";
 import { HoursEditor } from "./horarios/hours-editor";
 import PackagesPage from "./pacotes/page";
@@ -17,6 +18,11 @@ const { redirect } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/env", () => ({ getEnv: () => env }));
 vi.mock("@/server/auth", () => ({ getCurrentStore: vi.fn() }));
+vi.mock("@/server/presentation", () => ({ isPresenting: vi.fn() }));
+vi.mock("../apresentacao/actions", () => ({
+  startPresentation: vi.fn(),
+  endPresentation: vi.fn(),
+}));
 vi.mock("../demo-actions", () => ({
   getClinicInfo: vi.fn(),
   resetDemo: vi.fn(),
@@ -122,6 +128,15 @@ describe("the clinic", () => {
 
     expect(html).not.toContain("exemplo");
     expect(html).not.toContain("Recomeçar");
+    expect(html).not.toContain("modo apresentação");
+  });
+
+  it("opens the presentation, and ends it", async () => {
+    expect(await show(ClinicPage)).toContain("Abrir modo apresentação");
+    vi.mocked(isPresenting).mockResolvedValueOnce(true);
+    const html = await show(ClinicPage);
+    expect(html).toContain("Sair do modo apresentação");
+    expect(html).not.toContain("Abrir modo apresentação");
   });
 
   it("asks before it restarts the demo", async () => {
