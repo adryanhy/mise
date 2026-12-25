@@ -123,11 +123,7 @@ export function HoursEditor({ current }: { current: ScheduleForm }) {
                 {WEEKDAY_NAMES[weekday]}
               </legend>
               <p className="text-right text-cap font-bold text-muted">
-                {isOpen(day)
-                  ? "Aberto"
-                  : isClosed(day)
-                    ? "Fechado"
-                    : "Confira o horário"}
+                {dayLabel(day)}
               </p>
               {/* One below the other when the letters are very large. */}
               <div className="clear-both grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3 pt-2">
@@ -155,3 +151,11 @@ export function HoursEditor({ current }: { current: ScheduleForm }) {
 }
 
 const isClosed = ({ opensAt, closesAt }: WeekdayForm) => !opensAt && !closesAt;
+
+function dayLabel(day: WeekdayForm): string {
+  if (isOpen(day)) return "Aberto";
+  if (isClosed(day)) return "Fechado";
+  return day.opensAt && day.closesAt
+    ? "O fim precisa ser depois do início."
+    : "Confira o horário";
+}
