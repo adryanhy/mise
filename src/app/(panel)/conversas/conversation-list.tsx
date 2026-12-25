@@ -59,7 +59,11 @@ export function ConversationList({
       {/* With very large letters, the button goes below the title, and the
           title uses the margin of the page, to keep its word in one piece. */}
       <div className="flex flex-wrap items-end gap-3 px-1">
-        <h1 className={`-mr-3 min-w-0 ${titleClass}`}>Conversas</h1>
+        <h1
+          className={`-mr-3 min-w-0 ${titleClass} text-[length:min(var(--text-title),15vw)]!`}
+        >
+          Conversas
+        </h1>
         <button
           ref={searchButton}
           type="button"
