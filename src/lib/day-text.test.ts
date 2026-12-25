@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayNumber,
   longDate,
+  nearDay,
   onWeekday,
   shortDate,
   untilText,
@@ -25,6 +26,19 @@ describe("the texts of a day", () => {
     ["2026-12-29", "na terça"],
   ])("agrees with the weekday of %s", (date, text) => {
     expect(onWeekday(date)).toBe(text);
+  });
+});
+
+describe("nearDay", () => {
+  it.each([
+    ["2026-12-24", "hoje"],
+    ["2026-12-26", "sábado"],
+    ["2026-12-30", "quarta"],
+    // The same weekday again would look like today.
+    ["2026-12-31", "qui, 31/12"],
+    ["2026-12-23", "qua, 23/12"],
+  ])("says %s from Thursday 24", (date, text) => {
+    expect(nearDay(date, "2026-12-24")).toBe(text);
   });
 });
 

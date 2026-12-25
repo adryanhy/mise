@@ -1,4 +1,4 @@
-import { weekdayOf } from "./business-date";
+import { addDays, weekdayOf } from "./business-date";
 
 // Fixed lists, so that the server and the browser always write the same.
 const WEEKDAYS = [
@@ -55,6 +55,14 @@ export function longDate(date: string): string {
 export function shortDate(date: string): string {
   const weekday = weekdayName(date).slice(0, 3);
   return `${weekday}, ${date.slice(8)}/${date.slice(5, 7)}`;
+}
+
+/** "hoje", "sábado" or, from a week on, "sáb, 26/12" */
+export function nearDay(date: string, today: string): string {
+  if (date === today) return "hoje";
+  return date > today && date < addDays(today, 7)
+    ? weekdayName(date)
+    : shortDate(date);
 }
 
 /** "9h" or "9h30" */

@@ -48,7 +48,6 @@ describe("Tabs", () => {
 
   it("marks nothing in another page", () => {
     expect(active(tabs("/clinicas"))).toEqual([]);
-    expect(active(tabs("/demo/tecnico"))).toEqual([]);
   });
 
   it("leaves the place on the phone to an open conversation", () => {

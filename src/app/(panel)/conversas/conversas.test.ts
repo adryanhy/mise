@@ -50,6 +50,11 @@ describe("the list", () => {
     expect(html).not.toContain("Paula");
   });
 
+  it("marks the one that is open next to it", () => {
+    const html = list([row({ name: "Simone", isOpen: true }), rows[3]!], true);
+    expect(html.match(/<li><a aria-current="true"/g)).toHaveLength(1);
+  });
+
   it("is all right when nobody waits", () => {
     const html = list([row({ kind: "solved" })]);
     expect(html).toContain("Tudo em dia");

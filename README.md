@@ -140,7 +140,7 @@ O build não precisa de banco nem de segredos.
 ## Ações do painel
 
 - As telas usam só as ações de `src/app/(panel)/demo-actions.ts`. As entradas, as respostas e os limites estão em [docs/demo-contracts.md](docs/demo-contracts.md).
-- `/demo/tecnico` mostra a demonstração inteira em HTML puro, para testar antes das telas novas, que vão ocupar o lugar dela. Só existe com `DEMO_MODE="true"` e pede login.
+- **Modo apresentação:** em Clínica > Demonstração, "Abrir modo apresentação" mostra a conversa da cliente ao lado do painel, a partir de 1280 px de largura. Só existe com `DEMO_MODE="true"`, numa loja marcada com `is_demo`, e pede login. Termina ao fechar o navegador ou em "Sair do modo apresentação".
 
 ## Textos por segmento
 

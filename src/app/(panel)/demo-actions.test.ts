@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendReminder } from "@/server/agent/reminder";
 import { requireAuthor, requireUser } from "@/server/auth";
 import * as clinic from "@/server/clinic/edit";
-import * as simulation from "@/server/demo/client";
 import { resetStore } from "@/server/demo/reset";
 import * as agenda from "@/server/panel/agenda";
 import * as conversations from "@/server/panel/conversations";
@@ -17,7 +16,6 @@ vi.mock("@/server/auth", () => ({
 }));
 vi.mock("@/server/agent/reminder", () => ({ sendReminder: vi.fn() }));
 vi.mock("@/server/clinic/edit");
-vi.mock("@/server/demo/client");
 vi.mock("@/server/demo/reset", () => ({ resetStore: vi.fn() }));
 vi.mock("@/server/panel/agenda");
 vi.mock("@/server/panel/conversations");
@@ -39,6 +37,7 @@ const cases: Record<
 > = {
   resetDemo: { target: resetStore, who: USER, args: 0 },
   getDayAgenda: { target: agenda.getDayAgenda, who: USER, args: 1 },
+  getNewBooking: { target: agenda.getNewBooking, who: USER, args: 0 },
   listConversations: {
     target: conversations.listConversations,
     who: USER,
@@ -50,8 +49,6 @@ const cases: Record<
     who: USER,
     args: 1,
   },
-  getClientView: { target: simulation.getClientView, who: USER, args: 1 },
-  sendAsClient: { target: simulation.sendAsClient, who: USER, args: 2 },
   takeOver: { target: conversations.takeOver, who: AUTHOR, args: 1 },
   sendAsReception: {
     target: conversations.sendAsReception,

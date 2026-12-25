@@ -1,5 +1,6 @@
 import { Loading, Skeleton } from "@/components/skeleton";
 import { titleClass } from "@/components/styles";
+import { Columns } from "./columns";
 import { talkClass } from "./talk-class";
 
 /** With the real heights, so that nothing jumps when the list arrives. */
@@ -50,5 +51,14 @@ export function TalkLoading() {
         </div>
       </Loading>
     </div>
+  );
+}
+
+/** The list and the conversation, in the presentation. */
+export function ColumnsLoading() {
+  return (
+    <Columns list={<ListLoading />}>
+      <TalkLoading />
+    </Columns>
   );
 }

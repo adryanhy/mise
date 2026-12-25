@@ -60,6 +60,8 @@ export type DayAgenda = {
   appointments: AgendaItem[];
 };
 
+export type NewBooking = { id: string; date: string; time: string };
+
 export type FoundClient = { id: string; name: string; phone: string };
 
 type Invalid = { ok: false; error: "INVALID" };
@@ -152,6 +154,26 @@ export async function getDayAgenda(
     openDays: await openDays(userId, today, DAYS_LISTED),
     appointments,
   };
+}
+
+/** The last one that the agent booked, while it is new. */
+export async function getNewBooking(
+  userId: string,
+  now: Date = new Date(),
+): Promise<NewBooking | null> {
+  const booked = await withUserStore(userId, (tx, storeId) =>
+    tx.appointment.findFirst({
+      where: {
+        storeId,
+        source: "agent",
+        status: { in: ["pending", "confirmed"] },
+        createdAt: { gt: new Date(now.getTime() - NEW_MS) },
+      },
+      select: { id: true, startsAt: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  );
+  return booked && { id: booked.id, ...businessNow(booked.startsAt) };
 }
 
 /** By a part of the name or of the phone, as it was typed. The first 10. */

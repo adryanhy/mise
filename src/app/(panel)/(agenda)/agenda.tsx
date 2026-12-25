@@ -48,14 +48,16 @@ const details = (item: AgendaItem) =>
     .filter(Boolean)
     .join(" · ");
 
-const BY_AGENT = "agendou com o agente";
+const byAgent = ({ isNew }: AgendaItem) =>
+  `agendou com o agente${isNew ? ", agora" : ""}`;
 
-function nextStatus({ status, reminderSentAt, source }: AgendaItem): string {
+function nextStatus(item: AgendaItem): string {
+  const { status, reminderSentAt, source } = item;
   const isPending = status === "pending";
   const notes = [
     isPending ? "Pendente" : "Confirmado",
     isPending && reminderSentAt && "sem resposta ao lembrete",
-    source === "agent" && BY_AGENT,
+    source === "agent" && byAgent(item),
   ];
   return notes.filter(Boolean).join(" · ");
 }
@@ -95,7 +97,7 @@ export async function Agenda({
             {rows.map((row) => (
               <li
                 key={row.type === "free" ? row.time : row.item.id}
-                className="border-t border-line px-1.5 py-3"
+                className={`border-t border-line px-1.5 py-3 ${row.type === "appointment" && row.item.isNew ? "animate-new" : ""}`}
               >
                 {row.type === "free" ? (
                   <FreeRow
@@ -263,7 +265,7 @@ function AppointmentRow({ item, t }: { item: AgendaItem; t: T }) {
         <h2 className="font-bold">{item.clientName}</h2>
         <p className="text-cap text-muted">
           {details(item)}
-          {item.source === "agent" && ` · ${BY_AGENT}`}
+          {item.source === "agent" && ` · ${byAgent(item)}`}
         </p>
         {needsYou && item.conversationId && (
           <Link

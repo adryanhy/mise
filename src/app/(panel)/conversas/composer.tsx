@@ -4,23 +4,28 @@ import { useState, type RefObject } from "react";
 import { Icon } from "@/components/icon";
 import { roundButtonClass } from "@/components/styles";
 
-/** The limit that the server accepts. */
-const MAX_LENGTH = 1000;
-
 export function Composer({
   input,
   placeholder,
   onSend,
+  maxLength = 1000,
+  isBlocked = false,
+  className = "border-t border-line px-3.5 pt-2.5 pb-4 md:px-0 md:pb-0",
 }: {
   input: RefObject<HTMLTextAreaElement | null>;
   placeholder: string;
   onSend: (text: string) => void;
+  /** The limit that the server accepts. */
+  maxLength?: number;
+  /** The person can write, but not send yet. */
+  isBlocked?: boolean;
+  className?: string;
 }) {
   const [text, setText] = useState("");
   const message = text.trim();
 
   function send() {
-    if (!message) return;
+    if (!message || isBlocked) return;
     setText("");
     onSend(message);
     // The button has nothing more to send, and the person goes on writing.
@@ -33,13 +38,13 @@ export function Composer({
         event.preventDefault();
         send();
       }}
-      className="flex flex-none items-end gap-2 border-t border-line px-3.5 pt-2.5 pb-4 md:px-0 md:pb-0"
+      className={`flex flex-none items-end gap-2 ${className}`}
     >
       <textarea
         ref={input}
         rows={1}
         value={text}
-        maxLength={MAX_LENGTH}
+        maxLength={maxLength}
         aria-label={placeholder}
         placeholder={placeholder}
         enterKeyHint="send"
@@ -60,7 +65,7 @@ export function Composer({
       <button
         type="submit"
         aria-label="Enviar"
-        disabled={!message}
+        disabled={!message || isBlocked}
         className={roundButtonClass.brand}
       >
         <Icon name="send" className="size-5.5" />
