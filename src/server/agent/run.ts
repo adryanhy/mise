@@ -133,7 +133,7 @@ async function start(
   return withUserStore(userId, async (tx, storeId) => {
     // Before reading, so that two messages at once do not both pass.
     await lockStore(tx, storeId);
-    await forgetOldTalk(tx, storeId, now);
+    await forgetOldTalk(tx, storeId, now, conversationId);
     const conversation = await tx.conversation.findFirst({
       where: { id: conversationId, storeId },
       select: { clientId: true, state: true, agentBusySince: true },

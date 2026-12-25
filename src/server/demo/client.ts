@@ -55,6 +55,8 @@ async function startConversation(
   segment: string,
   now: Date,
 ): Promise<string | null> {
+  // So that the clients of the days before do not count for the limit.
+  await forgetOldTalk(tx, storeId, now);
   const prefix = getTerms(segment).t("cliente_demo");
   const existing = await tx.client.findMany({
     where: { storeId, name: { startsWith: prefix } },
@@ -126,7 +128,6 @@ export async function getClientView(
   if (!id.success) return { ok: false, error: "NOT_FOUND" };
   return withUserStore(userId, async (tx, storeId) => {
     if ((await demoSegment(tx, storeId)) === null) return DISABLED;
-    await forgetOldTalk(tx, storeId, now);
     const conversation = await tx.conversation.findFirst({
       where: { id: id.data, storeId },
       select: { state: true, agentBusySince: true },

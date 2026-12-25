@@ -12,7 +12,6 @@ import {
   receptionBookingSchema,
   slotSearchSchema,
 } from "@/lib/validation/panel";
-import { forgetOldTalk } from "@/server/demo/cleanup";
 import {
   bookInTx,
   setStatus,
@@ -82,7 +81,6 @@ export async function getDayAgenda(
   if (!day.success) return INVALID;
 
   const appointments = await withUserStore(userId, async (tx, storeId) => {
-    await forgetOldTalk(tx, storeId, now);
     const { segment } = await tx.store.findUniqueOrThrow({
       where: { id: storeId },
       select: { segment: true },
@@ -180,14 +178,12 @@ export async function getNewBooking(
 export async function searchClients(
   userId: string,
   query: unknown,
-  now: Date = new Date(),
 ): Promise<{ ok: true; clients: FoundClient[] } | Invalid> {
   const text = clientSearchSchema.safeParse(query);
   if (!text.success) return INVALID;
   // Without it, "%" and "_" match anything.
   const contains = text.data.replace(/[\\%_]/g, "\\$&");
   const clients = await withUserStore(userId, async (tx, storeId) => {
-    await forgetOldTalk(tx, storeId, now);
     return tx.client.findMany({
       where: {
         storeId,

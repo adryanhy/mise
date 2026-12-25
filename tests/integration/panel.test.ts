@@ -12,6 +12,7 @@ import {
 import type { PrismaClient } from "@/generated/prisma/client";
 import { businessInstant } from "@/lib/business-date";
 import { sendReminder } from "@/server/agent/reminder";
+import { runAgent } from "@/server/agent/run";
 import { getClinicInfo, updatePrice } from "@/server/clinic/edit";
 // eslint-disable-next-line no-restricted-imports -- closes the pool that withUserStore leaves open
 import { getDb } from "@/server/db";
@@ -604,11 +605,11 @@ describe("the conversations", () => {
   });
 
   it("count only what waits for the reception, in the own store", async () => {
-    expect(await countWaiting(demo.userId, NOW)).toBe(2);
+    expect(await countWaiting(demo.userId)).toBe(2);
     await takeOver(ana, (await talkOf("Renata Costa")).id, NOW);
-    expect(await countWaiting(demo.userId, NOW)).toBe(1);
+    expect(await countWaiting(demo.userId)).toBe(1);
     // The other store has the same example, and nobody touched it.
-    expect(await countWaiting(real.userId, NOW)).toBe(2);
+    expect(await countWaiting(real.userId)).toBe(2);
   });
 
   it("say which prices come from the table, while they are in it", async () => {
@@ -848,58 +849,61 @@ describe("the messages of the demo", () => {
   it.each([
     ["getDayAgenda", () => getDayAgenda(demo.userId, DAY, old)],
     ["listConversations", () => listConversations(demo.userId, old)],
+    ["countWaiting", () => countWaiting(demo.userId)],
     ["getConversation", () => getConversation(demo.userId, randomUUID(), old)],
     ["getClientView", () => getClientView(demo.userId, randomUUID(), old)],
-    ["searchClients", () => searchClients(demo.userId, "", old)],
-  ])("are erased after 24 hours by %s", async (_, read) => {
-    expect(await count(demo)).toEqual([10, 3]);
+    ["searchClients", () => searchClients(demo.userId, "")],
+  ])("are not erased by %s", async (_, read) => {
+    // Old also for the clock of the database, whatever the day of the test.
+    const createdAt = new Date("2026-01-05T12:00:00Z");
+    const where = { storeId: demo.id };
+    await admin.message.updateMany({ where, data: { createdAt } });
     await read();
-    expect(await count(demo)).toEqual([0, 0]);
+    expect(await count(demo)).toEqual([10, 3]);
+  });
+
+  it("are erased after 24 hours when a client writes", async () => {
+    await sendAsClient(demo.userId, null, "Oi", at(22 * HOUR));
+    expect(await count(demo)).toEqual([12, 4]);
+
+    // Only the talk of two hours ago stays, with the new one.
+    await sendAsClient(demo.userId, null, "Oi", old);
+    expect(await count(demo)).toEqual([4, 2]);
     expect(await count(other)).toEqual([10, 3]);
   });
 
-  it("stay for 24 hours, and a newer one stays in its conversation", async () => {
-    await listConversations(demo.userId, at(22 * HOUR));
-    expect(await count(demo)).toEqual([10, 3]);
-
+  it("are erased when a client writes in an old conversation, which stays", async () => {
     const { id } = await talkOf("Larissa Melo");
-    await sendAsClient(demo.userId, id, "Oi", at(20 * HOUR));
-    await listConversations(demo.userId, old);
+    expect(await sendAsClient(demo.userId, id, "Oi", old)).toMatchObject({
+      ...OK,
+      conversationId: id,
+    });
     expect(await count(demo)).toEqual([2, 1]);
+    expect((await linesOf(id))[0]).toEqual(["client", null, "Oi"]);
   });
 
   it("stay forever in a store that is not a demo", async () => {
-    await listConversations(real.userId, at(1000 * HOUR));
-    await getDayAgenda(real.userId, DAY, at(1000 * HOUR));
-    expect(await count(real)).toEqual([10, 3]);
+    const { id } = await talkOf("Larissa Melo", real);
+    const later = at(1000 * HOUR);
+    expect(await runAgent(real.userId, id, "Oi", later)).toMatchObject(OK);
+    expect(await count(real)).toEqual([12, 3]);
   });
 
-  it.each([
-    ["erased after 24 hours without an appointment", demo, HOUR, 0],
-    ["kept for 24 hours", demo, -HOUR, 1],
-    ["kept in a store that is not a demo", real, HOUR, 1],
-  ])("come from clients that are %s", async (_, store, age, left) => {
-    const createdAt = new Date(old.getTime() - 24 * HOUR - age);
-    const phone = "(11) 90000-0050";
-    const data = {
-      storeId: store.id,
-      name: "Cliente Exemplo",
-      phone,
-      createdAt,
-    };
-    const { id } = await admin.client.create({ data });
-    // Nothing else is old, so only the client asks for the cleanup.
-    await admin.message.deleteMany({ where: { storeId: store.id } });
-    await searchClients(store.userId, "", old);
-    expect(await admin.client.count({ where: { id } })).toBe(left);
-  });
-
-  it("leave a client with an appointment", async () => {
-    const { id } = await clientOf("Beatriz Lima");
-    await reserved();
-    await admin.client.update({ where: { id }, data: { createdAt: NOW } });
-    await searchClients(demo.userId, "", old);
-    expect(await admin.client.count({ where: { id } })).toBe(1);
+  it("leave room for new clients after 24 hours", async () => {
+    await admin.client.createMany({
+      data: Array.from({ length: 30 }, (_, index) => ({
+        storeId: demo.id,
+        name: index === 0 ? "Cliente da demo" : `Cliente da demo ${index + 1}`,
+        phone: "(11) 90000-0011",
+        createdAt: NOW,
+      })),
+    });
+    // Nothing else is old, so only the clients ask for the cleanup.
+    await admin.message.deleteMany({ where: { storeId: demo.id } });
+    expect(await sendAsClient(demo.userId, null, "Oi", old)).toMatchObject(OK);
+    const name = { startsWith: "Cliente da demo" };
+    const where = { storeId: demo.id, name };
+    expect(await admin.client.count({ where })).toBe(1);
   });
 
   it("do not give more answers of the agent after a reset", async () => {

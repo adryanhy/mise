@@ -11,7 +11,6 @@ import { idSchema, receptionMessageSchema } from "@/lib/validation/panel";
 import { addMessage } from "@/server/agent/messages";
 import { listBooked } from "@/server/agent/reminder";
 import { isBusy } from "@/server/agent/turn";
-import { forgetOldTalk } from "@/server/demo/cleanup";
 import { lockStore } from "@/server/store/lock";
 import { withUserStore, type Tx } from "@/server/with-store";
 
@@ -90,7 +89,6 @@ export async function listConversations(
   now: Date = new Date(),
 ): Promise<ConversationSummary[]> {
   return withUserStore(userId, async (tx, storeId) => {
-    await forgetOldTalk(tx, storeId, now);
     const read = (state: object, take: number, messages = {}) =>
       tx.conversation.findMany({
         where: { storeId, state },
@@ -124,12 +122,8 @@ export async function listConversations(
 }
 
 /** How many conversations wait for the reception. */
-export async function countWaiting(
-  userId: string,
-  now: Date = new Date(),
-): Promise<number> {
+export async function countWaiting(userId: string): Promise<number> {
   return withUserStore(userId, async (tx, storeId) => {
-    await forgetOldTalk(tx, storeId, now);
     return tx.conversation.count({
       where: { storeId, state: "needs_reception" },
     });
@@ -195,7 +189,6 @@ export async function getConversation(
   const id = idSchema.safeParse(conversationId);
   if (!id.success) return NOT_FOUND;
   return withUserStore(userId, async (tx, storeId) => {
-    await forgetOldTalk(tx, storeId, now);
     const row = await find(tx, storeId, id.data);
     if (!row) return NOT_FOUND;
     const [next] = await listBooked(tx, storeId, row.clientId, now);

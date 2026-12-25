@@ -91,6 +91,46 @@ Na hora da demonstração, e só numa loja sem dado real de clientes: o "Recome�
 
 Para desligar, rode o mesmo comando com `is_demo = false` e apague `DEMO_MODE`.
 
+## Limpeza das conversas da demo
+
+O banco apaga de hora em hora, com o `pg_cron`, as mensagens com mais de 24 horas das lojas com `is_demo = true`, e as conversas e os clientes que sobram vazios. Nas outras lojas, nada é apagado. A migração liga a extensão e cria o job sozinha: não há passo manual.
+
+Logo depois da publicação que trouxe a limpeza, faça as três primeiras conferências no SQL Editor do Supabase. Nenhuma delas muda dados.
+
+- Conferir o job, que deve aparecer uma vez, com `0 * * * *` e `active` igual a `true`. Se não aparecer, ou se `cron.job` não existir, a limpeza não está agendada: avise o CTO.
+
+  ```sql
+  SELECT jobname, schedule, active FROM cron.job;
+  ```
+
+- Conferir que a aplicação não alcança o job nem a função. O resultado deve ser `false` e `false`:
+
+  ```sql
+  SELECT has_schema_privilege('app_runtime', 'cron', 'USAGE'),
+         has_function_privilege('app_runtime', 'app.forget_old_demo_talk()', 'EXECUTE');
+  ```
+
+- Conferir que a limpeza apaga de verdade. Depois da primeira hora cheia, o resultado deve ser `0`:
+
+  ```sql
+  SELECT count(*) FROM app.message m JOIN app.store s ON s.id = m.store_id
+  WHERE s.is_demo AND m.created_at < now() - interval '26 hours';
+  ```
+
+- Ver as últimas execuções. `succeeded` só diz que o job rodou, não que apagou algo:
+
+  ```sql
+  SELECT status, return_message, start_time FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
+  ```
+
+- Pausar. Para religar, use `active := true`:
+
+  ```sql
+  SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE jobname = 'forget-old-demo-talk';
+  ```
+
+A mesma limpeza roda quando alguém escreve como cliente na apresentação. A conversa em que a pessoa escreve continua, só sem as mensagens antigas. Com o job pausado, só essa limpeza acontece.
+
 ## Publicar de novo
 
 - Todo merge na `main` publica sozinho.
