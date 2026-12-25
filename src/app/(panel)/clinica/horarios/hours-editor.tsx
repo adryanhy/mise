@@ -98,10 +98,10 @@ export function HoursEditor({ current }: { current: ScheduleForm }) {
         O agente só oferece horários dentro destes. Sem início e fim, o dia fica
         fechado.
       </p>
-      {!days.some(isOpen) && (
+      {days.every(isClosed) && (
         <p className="mt-3 rounded-item bg-pend-bg p-4 text-pend-ink">
-          Nenhum dia tem horário de atendimento. Preencha pelo menos um dia da
-          semana.
+          Nenhum dia aberto. Se salvar assim, o agente não oferece nenhum
+          horário.
         </p>
       )}
       <div className="mt-3 space-y-3">
@@ -123,7 +123,11 @@ export function HoursEditor({ current }: { current: ScheduleForm }) {
                 {WEEKDAY_NAMES[weekday]}
               </legend>
               <p className="text-right text-cap font-bold text-muted">
-                {isOpen(day) ? "Aberto" : "Fechado"}
+                {isOpen(day)
+                  ? "Aberto"
+                  : isClosed(day)
+                    ? "Fechado"
+                    : "Confira o horário"}
               </p>
               {/* One below the other when the letters are very large. */}
               <div className="clear-both grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3 pt-2">
@@ -149,3 +153,5 @@ export function HoursEditor({ current }: { current: ScheduleForm }) {
     </EditForm>
   );
 }
+
+const isClosed = ({ opensAt, closesAt }: WeekdayForm) => !opensAt && !closesAt;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Icon } from "@/components/icon";
 import { Sheet } from "@/components/sheet";
@@ -15,6 +15,11 @@ export function RestartDemo() {
   const [isRestarting, setIsRestarting] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+
+  // The button that was pressed loses the focus while it is disabled.
+  useEffect(() => {
+    if (hasFailed) cancelButton.current?.focus();
+  }, [hasFailed]);
 
   async function restart() {
     setIsRestarting(true);

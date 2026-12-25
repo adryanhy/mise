@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCurrentStore } from "@/server/auth";
 import { getClinicInfo } from "../demo-actions";
+import { HoursEditor } from "./horarios/hours-editor";
 import PackagesPage from "./pacotes/page";
 import ClinicPage from "./page";
 import PricePage from "./procedimentos/[id]/page";
@@ -19,6 +20,7 @@ vi.mock("@/server/auth", () => ({ getCurrentStore: vi.fn() }));
 vi.mock("../demo-actions", () => ({
   getClinicInfo: vi.fn(),
   resetDemo: vi.fn(),
+  updateHours: vi.fn(),
   updatePrice: vi.fn(),
 }));
 vi.mock("../sign-out", () => ({ SignOut: () => "Sair" }));
@@ -179,4 +181,28 @@ it("the packages never count used sessions", async () => {
   expect(text(rows(html, "Pacote de laser")[0]!)).toMatch(
     /Pacote de laser\|+6 sessões\|+R\$ 650,00/,
   );
+});
+
+describe("the hours", () => {
+  const showDays = (...filled: { opensAt: string; closesAt: string }[]) => {
+    const closed = { opensAt: "", closesAt: "" };
+    const weekdays = Array.from({ length: 7 }, (_, i) => filled[i] ?? closed);
+    const current = { scheduleUpdatedAt: "", weekdays };
+    return text(render(createElement(HoursEditor, { current })));
+  };
+
+  it("says which days are open, closed or wrong", () => {
+    const html = showDays(
+      { opensAt: "09:00", closesAt: "08:00" },
+      { opensAt: "09:00", closesAt: "19:00" },
+    );
+    expect(html).toMatch(/Segunda\|+Aberto/);
+    expect(html).toMatch(/Terça\|+Fechado/);
+    expect(html).toMatch(/Domingo\|+Confira o horário/);
+    expect(html).not.toContain("Nenhum dia aberto");
+  });
+
+  it("warns when every day is closed", () => {
+    expect(showDays()).toContain("Nenhum dia aberto.");
+  });
 });
