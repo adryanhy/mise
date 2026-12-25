@@ -20,7 +20,7 @@ export function StatusPill({
 }) {
   return (
     <span
-      className={`inline-flex min-h-7.5 flex-none items-center gap-1.5 rounded-full px-2.5 text-badge font-extrabold ${tones[tone].className}`}
+      className={`inline-flex min-h-7.5 max-w-full flex-none items-center gap-1.5 rounded-full px-2.5 text-badge font-extrabold ${tones[tone].className}`}
     >
       <Icon name={icon} />
       {children}

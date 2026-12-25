@@ -1,10 +1,12 @@
 import "server-only";
 import type {
+  AppointmentStatus,
   ConversationState,
   HandoffReason,
   MessageAuthor,
 } from "@/generated/prisma/client";
 import { businessNow } from "@/lib/business-date";
+import { quotesOnly } from "@/lib/money";
 import { idSchema, receptionMessageSchema } from "@/lib/validation/panel";
 import { addMessage } from "@/server/agent/messages";
 import { listBooked } from "@/server/agent/reminder";
@@ -24,6 +26,7 @@ export type ConversationSummary = {
   state: ConversationState;
   /** Why it waits for the reception. */
   handoffReason: HandoffReason | null;
+  /** While it waits for the reception, the last one of the client. */
   lastMessage: { author: MessageAuthor; body: string } | null;
   /** ISO, in UTC, as every instant of these answers. */
   lastMessageAt: string;
@@ -41,10 +44,18 @@ export type PanelMessage = {
 };
 
 export type ConversationDetail = Omit<ConversationSummary, "lastMessage"> & {
-  /** "Drenagem, terça-feira, 29/12, às 10:00, com Juliana" */
-  nextAppointment: string | null;
-  /** The last 200, the oldest first. */
-  messages: PanelMessage[];
+  /** `date` is `YYYY-MM-DD` and `time` is `HH:MM`, in São Paulo. */
+  nextAppointment: {
+    procedure: string;
+    date: string;
+    time: string;
+    status: AppointmentStatus;
+  } | null;
+  /**
+   * The last 200, the oldest first. `isFromPriceTable`: the agent wrote prices,
+   * and the store has all of them now.
+   */
+  messages: (PanelMessage & { isFromPriceTable: boolean })[];
 };
 
 export type Author = { id: string; name: string };
@@ -80,12 +91,13 @@ export async function listConversations(
 ): Promise<ConversationSummary[]> {
   return withUserStore(userId, async (tx, storeId) => {
     await forgetOldTalk(tx, storeId, now);
-    const read = (state: object, take: number) =>
+    const read = (state: object, take: number, messages = {}) =>
       tx.conversation.findMany({
         where: { storeId, state },
         select: {
           ...select,
           messages: {
+            where: messages,
             select: { author: true, body: true },
             orderBy: { createdAt: "desc" as const },
             take: 1,
@@ -94,7 +106,10 @@ export async function listConversations(
         orderBy: [{ lastMessageAt: "desc" as const }, { id: "asc" as const }],
         take,
       });
-    const waiting = await read({ equals: "needs_reception" }, LISTED);
+    // What the client asked says more than "Já chamei a recepção".
+    const waiting = await read({ equals: "needs_reception" }, LISTED, {
+      author: "client",
+    });
     const others = await read(
       { not: "needs_reception" },
       LISTED - waiting.length,
@@ -105,6 +120,19 @@ export async function listConversations(
         ? { ...last, body: [...last.body].slice(0, PREVIEW).join("") }
         : null,
     }));
+  });
+}
+
+/** How many conversations wait for the reception. */
+export async function countWaiting(
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return withUserStore(userId, async (tx, storeId) => {
+    await forgetOldTalk(tx, storeId, now);
+    return tx.conversation.count({
+      where: { storeId, state: "needs_reception" },
+    });
   });
 }
 
@@ -145,6 +173,19 @@ export async function readMessages(
     .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
+async function readPrices(tx: Tx, storeId: string): Promise<Set<number>> {
+  const select = { priceCents: true };
+  const procedures = await tx.procedure.findMany({
+    where: { storeId, active: true },
+    select,
+  });
+  const packages = await tx.package.findMany({
+    where: { storeId, procedure: { active: true } },
+    select,
+  });
+  return new Set([...procedures, ...packages].map((row) => row.priceCents));
+}
+
 /** `userId` always comes from `requireUser`, here and in the functions below. */
 export async function getConversation(
   userId: string,
@@ -158,12 +199,25 @@ export async function getConversation(
     const row = await find(tx, storeId, id.data);
     if (!row) return NOT_FOUND;
     const [next] = await listBooked(tx, storeId, row.clientId, now);
+    const messages = await readMessages(tx, storeId, row.id);
+    const prices = await readPrices(tx, storeId);
     return {
       ok: true as const,
       conversation: {
         ...summaryOf(row, now),
-        nextAppointment: next?.summary ?? null,
-        messages: await readMessages(tx, storeId, row.id),
+        nextAppointment: next
+          ? {
+              procedure: next.procedure,
+              date: next.date,
+              time: next.time,
+              status: next.status,
+            }
+          : null,
+        messages: messages.map((message) => ({
+          ...message,
+          isFromPriceTable:
+            message.author === "agent" && quotesOnly(message.body, prices),
+        })),
       },
     };
   });

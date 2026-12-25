@@ -9,11 +9,15 @@ import { StatusPill } from "./status-pill";
 import { Tabs } from "./tabs";
 import { ToastProvider } from "./toast";
 
-const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname }));
+const { usePathname, useSearchParams } = vi.hoisted(() => ({
+  usePathname: vi.fn(),
+  useSearchParams: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ usePathname, useSearchParams }));
 
 beforeEach(() => {
   usePathname.mockReturnValue("/");
+  useSearchParams.mockReturnValue(new URLSearchParams());
 });
 
 describe("Tabs", () => {
@@ -45,6 +49,12 @@ describe("Tabs", () => {
   it("marks nothing in another page", () => {
     expect(active(tabs("/clinicas"))).toEqual([]);
     expect(active(tabs("/demo/tecnico"))).toEqual([]);
+  });
+
+  it("leaves the place on the phone to an open conversation", () => {
+    expect(tabs("/conversas")).not.toContain("max-md:hidden");
+    useSearchParams.mockReturnValue(new URLSearchParams("conversa=1"));
+    expect(tabs("/conversas")).toContain("max-md:hidden");
   });
 
   it("says how many conversations wait, but never zero", () => {

@@ -5,7 +5,7 @@ import { dateSchema } from "@/lib/validation/panel";
 import { getCurrentStore } from "@/server/auth";
 import { Agenda } from "./agenda";
 import { AgendaLoading } from "./agenda-loading";
-import { RefreshEachMinute } from "./refresh-each-minute";
+import { Refresh } from "../refresh";
 
 export const metadata: Metadata = { title: "Agenda | Mise" };
 
@@ -25,7 +25,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/">) {
       >
         <Agenda date={date} segment={store.segment} />
       </Suspense>
-      <RefreshEachMinute />
+      <Refresh everySeconds={60} />
     </>
   );
 }

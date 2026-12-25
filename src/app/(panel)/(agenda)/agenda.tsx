@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/styles";
 import { findNext, shortestOffers, withFreeTimes } from "@/lib/agenda-rows";
 import { businessNow } from "@/lib/business-date";
 import { dayNumber, longDate, untilText, weekdayShort } from "@/lib/day-text";
+import { handoffTitle } from "@/lib/handoff-text";
 import { getTerms } from "@/lib/terms";
 import type { AgendaItem, DayAgenda } from "@/server/panel/agenda";
 import { findFreeSlots, getClinicInfo, getDayAgenda } from "../demo-actions";
@@ -40,7 +41,6 @@ async function readFreeTimes(date: string): Promise<string[]> {
     .map(({ startsAt }) => businessNow(new Date(startsAt)).time);
 }
 
-/** The conversation itself is part of the screen of conversations. */
 const talkHref = (id: string) => `/conversas?conversa=${id}`;
 
 const details = (item: AgendaItem) =>
@@ -238,19 +238,6 @@ const statuses = {
   cancelled: ["neutral", "Cancelado"],
 } as const;
 
-function handoffText(reason: AgendaItem["handoffReason"], t: T): string {
-  switch (reason) {
-    case "health":
-      return t("duvida_restrita");
-    case "reschedule":
-      return "Quer remarcar";
-    case "cancel":
-      return "Quer cancelar";
-    default:
-      return "Precisa de você";
-  }
-}
-
 function AppointmentRow({ item, t }: { item: AgendaItem; t: T }) {
   // Only while the reception can still do something about this appointment.
   const needsYou =
@@ -277,7 +264,7 @@ function AppointmentRow({ item, t }: { item: AgendaItem; t: T }) {
       </div>
       {needsYou ? (
         <StatusPill tone="pending" icon="alert">
-          {handoffText(item.handoffReason, t)}
+          {handoffTitle(item.handoffReason, t)}
         </StatusPill>
       ) : (
         <StatusPill tone={tone}>{status}</StatusPill>

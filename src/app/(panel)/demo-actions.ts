@@ -32,6 +32,11 @@ export async function listConversations() {
   return conversations.listConversations(id);
 }
 
+export async function countWaiting() {
+  const { id } = await requireUser();
+  return conversations.countWaiting(id);
+}
+
 export async function getConversation(conversationId: string) {
   const { id } = await requireUser();
   return conversations.getConversation(id, conversationId);

@@ -33,14 +33,15 @@ Todas ficam em `src/app/(panel)/demo-actions.ts`. As telas não acessam o banco 
 | Ação                                    | Resposta                                | Erros                                 |
 | --------------------------------------- | --------------------------------------- | ------------------------------------- |
 | `listConversations()`                   | lista de `ConversationSummary`, até 100 |                                       |
+| `countWaiting()`                        | quantas esperam a recepção              |                                       |
 | `getConversation(conversationId)`       | `{ ok, conversation }`                  | `NOT_FOUND`                           |
 | `takeOver(conversationId)`              | `{ ok }`                                | `NOT_FOUND`                           |
 | `sendAsReception(conversationId, text)` | `{ ok }`                                | `INVALID`, `NOT_FOUND`, `NOT_ALLOWED` |
 | `handBack(conversationId)`              | `{ ok }`                                | `NOT_FOUND`, `NOT_ALLOWED`            |
 | `undoHandBack(conversationId)`          | `{ ok }`                                | `NOT_FOUND`, `NOT_ALLOWED`            |
 
-- `ConversationSummary`: `{ id, clientName, state, handoffReason, lastMessage: { author, body } | null, lastMessageAt, agentBusy }`. `state` é `agent`, `needs_reception` ou `with_reception`. As que precisam da recepção vêm primeiro; depois, as mais novas. `lastMessage.body` tem até 120 caracteres.
-- `conversation`: o mesmo, sem `lastMessage`, mais `nextAppointment` (texto ou `null`) e `messages`, as últimas 200: `{ id, author, authorName, body, createdAt }`. `author` é `client`, `agent`, `reception` ou `system`.
+- `ConversationSummary`: `{ id, clientName, state, handoffReason, lastMessage: { author, body } | null, lastMessageAt, agentBusy }`. `state` é `agent`, `needs_reception` ou `with_reception`. As que precisam da recepção vêm primeiro; depois, as mais novas. `lastMessage.body` tem até 120 caracteres. Enquanto a conversa espera a recepção, `lastMessage` é a última da cliente.
+- `conversation`: o mesmo, sem `lastMessage`, mais `nextAppointment` (`{ procedure, date, time, status }` ou `null`) e `messages`, as últimas 200: `{ id, author, authorName, body, createdAt, isFromPriceTable }`. `isFromPriceTable`: o atendente escreveu preços, e todos estão na tabela de agora. `author` é `client`, `agent`, `reception` ou `system`.
 - `takeOver` vale em qualquer momento. Uma resposta que a IA ainda escrevia não é gravada.
 - `sendAsReception`: 1 a 1000 caracteres, só depois de assumir. O nome de quem assina vem do perfil do login (`user_metadata.name`, até 80 caracteres). Sem nome, fica "Recepção". O e-mail nunca é usado.
 - `handBack` só vale depois de assumir. `undoHandBack` vale por 10 segundos.

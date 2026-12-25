@@ -1,10 +1,18 @@
+import { Suspense } from "react";
 import { Brand } from "@/components/brand";
 import { EmptyState } from "@/components/screen-state";
 import { Tabs } from "@/components/tabs";
 import { ToastProvider } from "@/components/toast";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
+import { countWaiting } from "./demo-actions";
 import { SignOut } from "./sign-out";
+
+async function CountingTabs({ clinicLabel }: { clinicLabel: string }) {
+  // Without the number, the navigation still works.
+  const waiting = await countWaiting().catch(() => 0);
+  return <Tabs clinicLabel={clinicLabel} waiting={waiting} />;
+}
 
 export default async function PanelLayout({ children }: LayoutProps<"/">) {
   const store = await getCurrentStore();
@@ -20,6 +28,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
     );
   }
 
+  const clinicLabel = getTerms(store.segment).t("aba_negocio");
   return (
     <ToastProvider>
       {/* On the phone only the bar of tabs shows, and each screen has its title. */}
@@ -27,7 +36,9 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
         <div className="hidden md:block">
           <Brand />
         </div>
-        <Tabs clinicLabel={getTerms(store.segment).t("aba_negocio")} />
+        <Suspense fallback={<Tabs clinicLabel={clinicLabel} />}>
+          <CountingTabs clinicLabel={clinicLabel} />
+        </Suspense>
         <span className="hidden min-w-0 flex-1 truncate text-right text-sm font-semibold text-muted md:block">
           {store.name}
         </span>

@@ -1,12 +1,19 @@
 import type { ReactNode } from "react";
 
 const icons = {
+  agent: (
+    <>
+      <rect x="5" y="8" width="14" height="11" rx="4" />
+      <path d="M12 4v4M9.5 13h.01M14.5 13h.01" />
+    </>
+  ),
   alert: (
     <>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 7.5v5.5M12 16.5v.5" />
     </>
   ),
+  back: <path d="m15 5-7 7 7 7" />,
   calendar: (
     <>
       <rect x="3.5" y="5" width="17" height="15" rx="3" />
@@ -35,6 +42,12 @@ const icons = {
       <path d="m9 9 6 6M15 9l-6 6" />
     </>
   ),
+  document: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M9 12h6M9 16h6" />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -48,6 +61,12 @@ const icons = {
       <path d="M12 19.5v.5M3 3l18 18" />
     </>
   ),
+  person: (
+    <>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   retry: (
     <>
@@ -55,6 +74,7 @@ const icons = {
       <path d="M4 4v4h4" />
     </>
   ),
+  send: <path d="M12 19V5M6 11l6-6 6 6" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

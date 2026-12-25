@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const MINUTE = 60_000;
-
-/** Keeps "em 18 min" and the statuses right on a screen that stays open. */
-export function RefreshEachMinute() {
+/** Reads a screen that stays open again, without losing what is typed in it. */
+export function Refresh({ everySeconds }: { everySeconds: number }) {
   const router = useRouter();
   useEffect(() => {
     const refresh = () => {
@@ -15,12 +13,12 @@ export function RefreshEachMinute() {
         router.refresh();
       }
     };
-    const timer = setInterval(refresh, MINUTE);
+    const timer = setInterval(refresh, everySeconds * 1000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [router]);
+  }, [router, everySeconds]);
   return null;
 }

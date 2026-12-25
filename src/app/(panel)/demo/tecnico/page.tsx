@@ -197,7 +197,12 @@ export default async function TechnicalDemoPage({
             <h3>
               {conversation.clientName}: {conversation.state}
             </h3>
-            <p>Próximo: {conversation.nextAppointment ?? "nenhum"}</p>
+            <p>
+              Próximo:{" "}
+              {conversation.nextAppointment
+                ? Object.values(conversation.nextAppointment).join(" ")
+                : "nenhum"}
+            </p>
             <ol>
               {conversation.messages.map((message) => (
                 <li key={message.id}>

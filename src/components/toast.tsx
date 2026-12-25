@@ -56,15 +56,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPointerLeave={() => setIsHeld(false)}
             onFocus={() => setIsHeld(true)}
             onBlur={() => setIsHeld(false)}
-            className="pointer-events-auto flex min-h-13 items-center gap-2.5 rounded-2xl bg-inverse py-1 pr-2 pl-4 text-sm font-semibold text-on-inverse"
+            className="pointer-events-auto flex min-h-13 flex-wrap items-center gap-x-2.5 rounded-2xl bg-inverse py-1 pr-2 pl-4 text-sm font-semibold text-on-inverse"
           >
             {toast.icon && <Icon name={toast.icon} className="size-4.5" />}
-            <span className="min-w-0 flex-1 py-2">{toast.text}</span>
+            {/* With very large letters, the button goes below the text. */}
+            <span className="min-w-0 flex-[1_1_5rem] py-2">{toast.text}</span>
             {toast.action && (
               <button
                 type="button"
                 onClick={() => press(toast.action!.onPress)}
-                className="min-h-11 flex-none px-3 font-bold underline underline-offset-3 focus-visible:outline-on-inverse"
+                className="ml-auto min-h-11 flex-none px-3 font-bold underline underline-offset-3 focus-visible:outline-on-inverse"
               >
                 {toast.action.label}
               </button>

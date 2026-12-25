@@ -19,3 +19,13 @@ export function formatCents(cents: number): string {
   const reais = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ".");
   return `${reais},${digits.slice(-2)}`;
 }
+
+const PRICE = /R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?/g;
+
+/** True when the text has prices, and all of them are in `prices`, in cents. */
+export function quotesOnly(text: string, prices: Set<number>): boolean {
+  const quoted = text.match(PRICE) ?? [];
+  return (
+    quoted.length > 0 && quoted.every((price) => prices.has(parseCents(price)!))
+  );
+}
