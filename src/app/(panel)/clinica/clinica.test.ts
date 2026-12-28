@@ -10,6 +10,9 @@ import ClinicPage from "./page";
 import ProcedurePage from "./procedimentos/[id]/page";
 import NewProcedurePage from "./procedimentos/novo/page";
 import ProceduresPage from "./procedimentos/page";
+import ProfessionalPage from "./profissionais/[id]/page";
+import NewProfessionalPage from "./profissionais/novo/page";
+import ProfessionalsPage from "./profissionais/page";
 
 const env = vi.hoisted(() => ({ DEMO_MODE: true }));
 const { redirect } = vi.hoisted(() => ({
@@ -33,6 +36,10 @@ vi.mock("../demo-actions", () => ({
   updateProcedure: vi.fn(),
   setProcedureActive: vi.fn(),
   deleteProcedure: vi.fn(),
+  createProfessional: vi.fn(),
+  updateProfessional: vi.fn(),
+  setProfessionalActive: vi.fn(),
+  deleteProfessional: vi.fn(),
 }));
 vi.mock("../sign-out", () => ({ SignOut: () => "Sair" }));
 vi.mock("@/components/toast", () => ({ useToast: () => vi.fn() }));
@@ -148,12 +155,14 @@ describe("the clinic", () => {
     expect(html.match(/href="[^"]*"/g)).toEqual([
       'href="/clinica/horarios"',
       'href="/clinica/procedimentos"',
+      'href="/clinica/profissionais"',
       'href="/clinica/pacotes"',
     ]);
     for (const title of ["Rua Exemplo, 123 · Centro", "O que o agente não"]) {
       expect(rows(html, title)[0]).toContain("Só leitura");
     }
-    expect(rows(html, "Dra. Camila")[0]).toContain("Biomédica esteta");
+    expect(text(rows(html, "Profissionais")[0]!)).toMatch(/\|1\|/);
+    expect(html).not.toContain("Dra. Camila");
     expect(html).toContain("Pacotes (exemplo)");
   });
 
@@ -194,6 +203,9 @@ describe("the clinic", () => {
       ProceduresPage,
       ProcedurePage,
       NewProcedurePage,
+      ProfessionalsPage,
+      ProfessionalPage,
+      NewProfessionalPage,
       PackagesPage,
     ]) {
       expect(await show(page)).toBe("");
@@ -357,6 +369,123 @@ describe("the form of a procedure", () => {
     await expect(
       show(ProcedurePage, { params: { id: "old" } }),
     ).rejects.toThrow("redirect /clinica/procedimentos");
+  });
+});
+
+describe("the list of professionals", () => {
+  it("says the role and how many procedures each one does", async () => {
+    const pair = { professionalId: "c", active: true, ...unused };
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [skin!, laser!, { ...laser!, id: "p3", active: false }],
+      pairs: [
+        { ...pair, procedureId: "p1" },
+        { ...pair, procedureId: "p2" },
+        { ...pair, procedureId: "p3" },
+        { ...pair, procedureId: "p1", professionalId: "j", active: false },
+      ],
+    });
+    const html = await show(ProfessionalsPage, { search: { salvo: "j" } });
+
+    const detail = (name: string) => text(rows(html, name)[0]!);
+    expect(detail("Dra. Camila")).toContain("Biomédica esteta · 2 proced");
+    // Her only procedure is not hers anymore: the agent does not offer her.
+    expect(detail("Juliana")).toMatch(/Esteticista · \|+Sem procedimento/);
+    expect(detail("Beatriz")).toMatch(/\|Desativado\|/);
+    expect(text(html)).toContain("Desativados · 1");
+    expect(rows(html, "Juliana")[0]).toContain("bg-brand-soft");
+    expect(html).toContain('href="/clinica/profissionais/novo"');
+  });
+
+  it("counts 1 in the singular", async () => {
+    expect(text(await show(ProfessionalsPage))).toContain(
+      "Biomédica esteta · 1 procedimento|",
+    );
+  });
+
+  it("explains the empty list, in the words of the segment", async () => {
+    vi.mocked(getCurrentStore).mockResolvedValue({
+      ...store,
+      segment: "odonto",
+    });
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      professionals: [],
+    });
+    const html = text(await show(ProfessionalsPage));
+    expect(html).toContain("|Dentistas|");
+    expect(html).toContain("Nenhum dentista ainda");
+    expect(html).toContain("Sem dentista, o agente não oferece horários.");
+    expect(html).toContain("Novo dentista");
+  });
+});
+
+describe("the form of a professional", () => {
+  const edit = (id = "c") => show(ProfessionalPage, { params: { id } });
+
+  it("starts with what is saved, and only with the active procedures", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [skin!, laser!, { ...laser!, id: "p3", active: false }],
+    });
+    const html = await edit();
+
+    expect(html).toContain('value="Dra. Camila"');
+    expect(html).toContain('value="Biomédica esteta"');
+    expect(text(html)).toContain("60 min · R$ 180,00");
+    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+    expect(html.match(/ checked=""/g)).toHaveLength(1);
+    expect(html).toContain("com ela ou ele. Dá para reativar.");
+    expect(html).toContain(
+      "O agente para de oferecer horários com Dra. Camila. Dá para reativar depois.",
+    );
+  });
+
+  it("starts empty for a new one, without the other actions", async () => {
+    const html = await show(NewProfessionalPage);
+    expect(text(html)).toContain("Novo profissional");
+    expect(html).not.toContain(' checked=""');
+    expect(html).not.toContain("Outras ações");
+  });
+
+  it("asks for a procedure first when none is active", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [],
+    });
+    expect(await show(NewProfessionalPage)).toContain(
+      "Nenhum procedimento ativo. Crie ou reative um primeiro.",
+    );
+  });
+
+  it("says what stays when a procedure with appointments is not hers", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      pairs: [
+        {
+          procedureId: "p2",
+          professionalId: "c",
+          active: false,
+          futureAppointments: 1,
+          hasAppointments: true,
+        },
+      ],
+    });
+    expect(await edit()).toContain("1 agendamento futuro continua marcado.");
+  });
+
+  it("offers to bring back someone inactive", async () => {
+    const html = text(await edit("x"));
+    expect(html).toContain(
+      "Desativado. O agente não oferece horários com esta pessoa.",
+    );
+    expect(html).toContain("Reativar profissional");
+  });
+
+  it("goes back to the list when the person is gone", async () => {
+    await expect(edit("old")).rejects.toThrow(
+      "redirect /clinica/profissionais",
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/screen-state";
+import { capitalize } from "@/lib/capitalize";
 import { formatCents } from "@/lib/money";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
@@ -46,7 +47,7 @@ export default async function ProceduresPage({
     <>
       <BackTitle
         href="/clinica"
-        title={`${title[0]!.toUpperCase()}${title.slice(1)} e preços`}
+        title={`${capitalize(title)} e preços`}
         action={active.length > 0 && <NewLink {...newItem} isSmall />}
       />
       {active.length > 0 ? (

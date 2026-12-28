@@ -90,6 +90,14 @@ const cases: Record<
     args: 2,
   },
   deleteProcedure: { target: clinic.deleteProcedure, who: USER, args: 1 },
+  createProfessional: { target: clinic.createProfessional, who: USER, args: 1 },
+  updateProfessional: { target: clinic.updateProfessional, who: USER, args: 2 },
+  setProfessionalActive: {
+    target: clinic.setProfessionalActive,
+    who: USER,
+    args: 2,
+  },
+  deleteProfessional: { target: clinic.deleteProfessional, who: USER, args: 1 },
   updateHours: { target: updateScheduleSettings, who: USER, args: 1 },
 };
 const all = Object.entries(cases).map(([name, item]) => ({

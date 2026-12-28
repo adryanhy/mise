@@ -144,6 +144,11 @@ export function ProcedureForm({
             <OtherActions
               noun={noun}
               name={procedure.name}
+              texts={{
+                row: "O agente para de oferecer.",
+                deactivate: `O agente para de oferecer e de agendar ${procedure.name}.`,
+                delete: "Some da lista e o agente para de oferecer.",
+              }}
               item={procedure}
               deletedToo={packagesText(procedure.packages)}
               listHref={LIST}

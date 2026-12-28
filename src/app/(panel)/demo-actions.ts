@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
-import type { procedureSchema } from "@/lib/validation/panel";
+import type {
+  procedureSchema,
+  professionalSchema,
+} from "@/lib/validation/panel";
 import { sendReminder as send } from "@/server/agent/reminder";
 import { requireAuthor, requireUser } from "@/server/auth";
 import * as catalog from "@/server/clinic/catalog";
@@ -144,6 +147,34 @@ export async function setProcedureActive(procedureId: string, active: boolean) {
 export async function deleteProcedure(procedureId: string) {
   const { id } = await requireUser();
   return shown(await clinic.deleteProcedure(id, procedureId));
+}
+
+type ProfessionalInput = z.input<typeof professionalSchema>;
+
+export async function createProfessional(input: ProfessionalInput) {
+  const { id } = await requireUser();
+  return shown(await clinic.createProfessional(id, input));
+}
+
+export async function updateProfessional(
+  professionalId: string,
+  input: ProfessionalInput,
+) {
+  const { id } = await requireUser();
+  return shown(await clinic.updateProfessional(id, professionalId, input));
+}
+
+export async function setProfessionalActive(
+  professionalId: string,
+  active: boolean,
+) {
+  const { id } = await requireUser();
+  return shown(await clinic.setProfessionalActive(id, professionalId, active));
+}
+
+export async function deleteProfessional(professionalId: string) {
+  const { id } = await requireUser();
+  return shown(await clinic.deleteProfessional(id, professionalId));
 }
 
 export async function updateHours(input: {
