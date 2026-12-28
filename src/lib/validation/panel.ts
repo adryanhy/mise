@@ -3,6 +3,17 @@ import { isBusinessDate } from "../business-date";
 import { parseCents } from "../money";
 import { maxLength, validCharacters } from "./text";
 
+/** The first message of each field, under the name that the input has. */
+export type FieldErrors = Partial<Record<string, string>>;
+
+export function toFieldErrors({ issues }: z.ZodError): FieldErrors {
+  const fields: FieldErrors = {};
+  for (const { path, message } of issues) {
+    fields[String(path[0] ?? "form")] ??= message;
+  }
+  return fields;
+}
+
 const line = (max: number, emptyMessage?: string) =>
   z
     .string(emptyMessage)

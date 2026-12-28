@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendReminder } from "@/server/agent/reminder";
 import { requireAuthor, requireUser } from "@/server/auth";
+import * as catalog from "@/server/clinic/catalog";
 import * as clinic from "@/server/clinic/edit";
 import { resetStore } from "@/server/demo/reset";
 import * as agenda from "@/server/panel/agenda";
@@ -15,6 +16,7 @@ vi.mock("@/server/auth", () => ({
   requireUser: vi.fn(),
 }));
 vi.mock("@/server/agent/reminder", () => ({ sendReminder: vi.fn() }));
+vi.mock("@/server/clinic/catalog");
 vi.mock("@/server/clinic/edit");
 vi.mock("@/server/demo/reset", () => ({ resetStore: vi.fn() }));
 vi.mock("@/server/panel/agenda");
@@ -38,8 +40,6 @@ const cases: Record<
     who: unknown;
     args: number;
     fixed?: unknown[];
-    /** What the function gets after `who`, when it is not `args`. */
-    gets?: unknown[];
   }
 > = {
   resetDemo: { target: resetStore, who: USER, args: 0 },
@@ -77,12 +77,19 @@ const cases: Record<
     fixed: [undefined, "confirmation"],
   },
   getClinicInfo: { target: clinic.getClinicInfo, who: USER, args: 0 },
-  updatePrice: {
-    target: clinic.updateProcedure,
+  getEditableCatalog: {
+    target: catalog.getEditableCatalog,
+    who: USER,
+    args: 0,
+  },
+  createProcedure: { target: clinic.createProcedure, who: USER, args: 1 },
+  updateProcedure: { target: clinic.updateProcedure, who: USER, args: 2 },
+  setProcedureActive: {
+    target: clinic.setProcedureActive,
     who: USER,
     args: 2,
-    gets: ["a", { price: "b" }],
   },
+  deleteProcedure: { target: clinic.deleteProcedure, who: USER, args: 1 },
   updateHours: { target: updateScheduleSettings, who: USER, args: 1 },
 };
 const all = Object.entries(cases).map(([name, item]) => ({
@@ -92,7 +99,6 @@ const all = Object.entries(cases).map(([name, item]) => ({
   who: item.who,
   args: ["a", "b"].slice(0, item.args),
   fixed: item.fixed ?? [],
-  gets: item.gets,
 }));
 
 beforeEach(() => {
@@ -117,12 +123,12 @@ describe("every action of the panel", () => {
 
   it.each(all)(
     "$name takes only its own values from the browser",
-    async ({ action, target, who, args, fixed, gets = args }) => {
+    async ({ action, target, who, args, fixed }) => {
       // A forged call can send any argument, also the clock of the functions.
       const forged = [...args, "forged", new Date(0), { id: "other-user" }];
 
       expect(await action(...forged)).toEqual({ ok: true });
-      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...gets, ...fixed);
+      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...args, ...fixed);
     },
   );
 });
@@ -133,28 +139,18 @@ describe("the pages kept by Next.js", () => {
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
   });
 
-  it("show the new hours", async () => {
-    await actions.updateHours({ weekdays: [], scheduleUpdatedAt: "" });
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
-    vi.mocked(revalidatePath).mockClear();
-    await actions.updatePrice("id", "150");
+  const changes = all.filter(({ name }) =>
+    /^(update|create|delete|set)/.test(name),
+  );
+  it.each(changes)("show the clinic after $name", async (item) => {
+    await item.action(...item.args);
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/", "layout");
   });
 
-  it("stay after an error", async () => {
-    vi.mocked(resetStore).mockResolvedValue({ ok: false, error: "FAILED" });
-    vi.mocked(updateScheduleSettings).mockResolvedValue({
-      ok: false,
-      reason: "CONFLICT",
-    });
-    expect(await actions.resetDemo()).toEqual({ ok: false, error: "FAILED" });
-    vi.mocked(clinic.updateProcedure).mockResolvedValue({
-      ok: false,
-      error: "INVALID",
-      fields: {},
-    });
-    await actions.updatePrice("id", "");
-    await actions.updateHours({ weekdays: [], scheduleUpdatedAt: "" });
+  it.each(all)("stay after an error of $name", async (item) => {
+    const refusal = { ok: false, error: "FAILED" };
+    item.target.mockResolvedValue(refusal);
+    expect(await item.action(...item.args)).toEqual(refusal);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

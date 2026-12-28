@@ -75,15 +75,21 @@ A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunc
 
 ## Clínica
 
-| Ação                              | Resposta                                                 | Erros                                             |
-| --------------------------------- | -------------------------------------------------------- | ------------------------------------------------- |
-| `getClinicInfo()`                 | `{ clinic, hours, procedures, professionals, packages }` |                                                   |
-| `updatePrice(procedureId, price)` | `{ ok }`                                                 | `INVALID` (com `fields`), `NOT_FOUND`             |
-| `updateHours(input)`              | `{ ok, scheduleUpdatedAt }`                              | em `reason`: `INVALID` (com `issues`), `CONFLICT` |
+| Ação                                      | Resposta                                                 | Erros                                             |
+| ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------------- |
+| `getClinicInfo()`                         | `{ clinic, hours, procedures, professionals, packages }` |                                                   |
+| `getEditableCatalog()`                    | `{ procedures, professionals, pairs, packages }`         |                                                   |
+| `createProcedure(input)`                  | `{ ok, id }`                                             | `INVALID` (com `fields`)                          |
+| `updateProcedure(procedureId, input)`     | `{ ok }`                                                 | `INVALID` (com `fields`), `NOT_FOUND`             |
+| `setProcedureActive(procedureId, active)` | `{ ok }`                                                 | `NOT_FOUND`                                       |
+| `deleteProcedure(procedureId)`            | `{ ok }`                                                 | `NOT_FOUND`, `HAS_APPOINTMENTS`                   |
+| `updateHours(input)`                      | `{ ok, scheduleUpdatedAt }`                              | em `reason`: `INVALID` (com `issues`), `CONFLICT` |
 
+- `getClinicInfo` traz só o que está ativo. `getEditableCatalog` é para as telas de cadastro: traz também os desativados, quem faz o quê (`pairs`) e, em cada item, `hasAppointments` e `futureAppointments`.
+- Procedimento: `{ name, durationMin, price, professionalIds }`. Desativar mantém os agendamentos marcados. Apagar leva os pacotes junto e só vale sem nenhum agendamento, passado ou futuro.
 - `price` é o texto digitado: "150", "150,00" ou "R$ 1.350,00". De R$ 1,00 a R$ 99.999,99. O atendente já usa o preço novo na próxima resposta.
 - `updateHours` recebe `{ weekdays, scheduleUpdatedAt }`, os 7 dias a partir de domingo. `CONFLICT`: outra aba salvou antes.
-- Duração, equipe, endereço, pacotes e regras são só leitura.
+- Equipe, endereço, pacotes e regras são só leitura nas telas.
 - Depois de salvar, `/clinica?salvo=horarios` e `/clinica/procedimentos?salvo=<id>` destacam a linha por 2 segundos.
 
 ## Recomeçar

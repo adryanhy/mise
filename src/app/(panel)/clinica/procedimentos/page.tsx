@@ -3,13 +3,16 @@ import { EmptyState } from "@/components/screen-state";
 import { formatCents } from "@/lib/money";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
-import { getClinicInfo } from "../../demo-actions";
+import { getEditableCatalog } from "../../demo-actions";
 import { BackTitle } from "../back-title";
-import { groupClass, noteClass, Row } from "../list";
+import { groupClass, InactiveList, noteClass, Row } from "../list";
+import { NewLink } from "../new-link";
 
-export const metadata: Metadata = { title: "Preços | Mise" };
+export const metadata: Metadata = { title: "Procedimentos | Mise" };
 
-export default async function PricesPage({
+const LIST = "/clinica/procedimentos";
+
+export default async function ProceduresPage({
   searchParams,
 }: PageProps<"/clinica/procedimentos">) {
   const store = await getCurrentStore();
@@ -18,40 +21,48 @@ export default async function PricesPage({
 
   const [{ salvo }, { procedures }] = await Promise.all([
     searchParams,
-    getClinicInfo(),
+    getEditableCatalog(),
   ]);
   const { t } = getTerms(store.segment);
-  const name = t("procedimentos");
+  const title = t("procedimentos");
+  const noun = t("procedimento");
+  const newItem = { href: `${LIST}/novo`, label: `Novo ${noun}` };
+  const active = procedures.filter((item) => item.active);
+  const inactive = procedures.filter((item) => !item.active);
+
+  const row = (item: (typeof procedures)[number]) => (
+    <Row
+      key={item.id}
+      href={`${LIST}/${item.id}`}
+      title={item.name}
+      detail={`${item.active ? "" : "Desativado · "}${item.durationMin} min`}
+      value={`R$ ${formatCents(item.priceCents)}`}
+      isSaved={salvo === item.id}
+      isOff={!item.active}
+    />
+  );
 
   return (
     <>
       <BackTitle
         href="/clinica"
-        title={`${name[0]!.toUpperCase()}${name.slice(1)} e preços`}
+        title={`${title[0]!.toUpperCase()}${title.slice(1)} e preços`}
+        action={active.length > 0 && <NewLink {...newItem} isSmall />}
       />
-      {procedures.length > 0 ? (
+      {active.length > 0 ? (
         <>
-          <ul className={`mt-4 ${groupClass}`}>
-            {procedures.map((item) => (
-              <Row
-                key={item.id}
-                href={`/clinica/procedimentos/${item.id}`}
-                title={item.name}
-                detail={`${item.durationMin} min`}
-                value={`R$ ${formatCents(item.priceCents)}`}
-                isSaved={salvo === item.id}
-              />
-            ))}
-          </ul>
+          <ul className={`mt-4 ${groupClass}`}>{active.map(row)}</ul>
           <p className={noteClass}>O agente responde com estes valores.</p>
         </>
       ) : (
         <EmptyState
           icon="document"
-          title={`Nenhum ${t("procedimento")} ainda`}
+          title={`Nenhum ${noun} ${inactive.length ? "ativo" : "ainda"}`}
           text="Sem preços, o agente chama a recepção quando perguntarem."
+          action={<NewLink {...newItem} />}
         />
       )}
+      <InactiveList count={inactive.length}>{inactive.map(row)}</InactiveList>
     </>
   );
 }

@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
+import type { procedureSchema } from "@/lib/validation/panel";
 import { sendReminder as send } from "@/server/agent/reminder";
 import { requireAuthor, requireUser } from "@/server/auth";
+import * as catalog from "@/server/clinic/catalog";
 import * as clinic from "@/server/clinic/edit";
 import { resetStore, type ResetDemoResult } from "@/server/demo/reset";
 import * as agenda from "@/server/panel/agenda";
@@ -16,9 +19,7 @@ import { updateScheduleSettings } from "@/server/schedule/settings";
 /** Takes nothing from the browser: the session decides the store. */
 export async function resetDemo(): Promise<ResetDemoResult> {
   const { id } = await requireUser();
-  const result = await resetStore(id);
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
+  return shown(await resetStore(id));
 }
 
 export async function getDayAgenda(date: string) {
@@ -114,11 +115,35 @@ export async function getClinicInfo() {
   return clinic.getClinicInfo(id);
 }
 
-export async function updatePrice(procedureId: string, price: string) {
+/** For the screens that edit: the inactive ones too. */
+export async function getEditableCatalog() {
   const { id } = await requireUser();
-  const result = await clinic.updateProcedure(id, procedureId, { price });
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
+  return catalog.getEditableCatalog(id);
+}
+
+type ProcedureInput = z.input<typeof procedureSchema>;
+
+export async function createProcedure(input: ProcedureInput) {
+  const { id } = await requireUser();
+  return shown(await clinic.createProcedure(id, input));
+}
+
+export async function updateProcedure(
+  procedureId: string,
+  input: ProcedureInput,
+) {
+  const { id } = await requireUser();
+  return shown(await clinic.updateProcedure(id, procedureId, input));
+}
+
+export async function setProcedureActive(procedureId: string, active: boolean) {
+  const { id } = await requireUser();
+  return shown(await clinic.setProcedureActive(id, procedureId, active));
+}
+
+export async function deleteProcedure(procedureId: string) {
+  const { id } = await requireUser();
+  return shown(await clinic.deleteProcedure(id, procedureId));
 }
 
 export async function updateHours(input: {
@@ -130,7 +155,11 @@ export async function updateHours(input: {
   scheduleUpdatedAt: string;
 }) {
   const { id } = await requireUser();
-  const result = await updateScheduleSettings(id, input);
+  return shown(await updateScheduleSettings(id, input));
+}
+
+/** After a change of the clinic, every page reads it again. */
+function shown<Result extends { ok: boolean }>(result: Result): Result {
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

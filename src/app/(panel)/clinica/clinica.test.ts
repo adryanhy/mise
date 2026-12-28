@@ -3,12 +3,13 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCurrentStore } from "@/server/auth";
 import { isPresenting } from "@/server/presentation";
-import { getClinicInfo } from "../demo-actions";
+import { getClinicInfo, getEditableCatalog } from "../demo-actions";
 import { HoursEditor } from "./horarios/hours-editor";
 import PackagesPage from "./pacotes/page";
 import ClinicPage from "./page";
-import PricePage from "./procedimentos/[id]/page";
-import PricesPage from "./procedimentos/page";
+import ProcedurePage from "./procedimentos/[id]/page";
+import NewProcedurePage from "./procedimentos/novo/page";
+import ProceduresPage from "./procedimentos/page";
 
 const env = vi.hoisted(() => ({ DEMO_MODE: true }));
 const { redirect } = vi.hoisted(() => ({
@@ -27,7 +28,11 @@ vi.mock("../demo-actions", () => ({
   getClinicInfo: vi.fn(),
   resetDemo: vi.fn(),
   updateHours: vi.fn(),
-  updatePrice: vi.fn(),
+  getEditableCatalog: vi.fn(),
+  createProcedure: vi.fn(),
+  updateProcedure: vi.fn(),
+  setProcedureActive: vi.fn(),
+  deleteProcedure: vi.fn(),
 }));
 vi.mock("../sign-out", () => ({ SignOut: () => "Sair" }));
 vi.mock("@/components/toast", () => ({ useToast: () => vi.fn() }));
@@ -78,11 +83,45 @@ const info: Awaited<ReturnType<typeof getClinicInfo>> = {
   ],
 };
 
+const unused = { futureAppointments: 0, hasAppointments: false };
+type Catalog = Awaited<ReturnType<typeof getEditableCatalog>>;
+const [skin, laser] = info.procedures.map(
+  ({ id, name, durationMin, priceCents }) => ({
+    ...{ id, name, durationMin, priceCents },
+    active: true,
+    packages: [] as { id: string; name: string }[],
+    ...unused,
+  }),
+);
+const catalog: Catalog = {
+  procedures: [skin!, laser!],
+  professionals: [
+    { ...info.professionals[0]!, active: true, ...unused },
+    {
+      id: "j",
+      name: "Juliana",
+      roleLabel: "Esteticista",
+      active: true,
+      ...unused,
+    },
+    { id: "x", name: "Beatriz", roleLabel: "", active: false, ...unused },
+  ],
+  pairs: [{ procedureId: "p1", professionalId: "c", active: true, ...unused }],
+  packages: [],
+};
+/** The catalog with other values in its first procedure. */
+const withProcedure = (values: Partial<Catalog["procedures"][number]>) =>
+  vi.mocked(getEditableCatalog).mockResolvedValue({
+    ...catalog,
+    procedures: [{ ...skin!, ...values }, laser!],
+  });
+
 beforeEach(() => {
   vi.clearAllMocks();
   env.DEMO_MODE = true;
   vi.mocked(getCurrentStore).mockResolvedValue(store);
   vi.mocked(getClinicInfo).mockResolvedValue(info);
+  vi.mocked(getEditableCatalog).mockResolvedValue(catalog);
 });
 
 type Page = (props: never) => Promise<ReactNode>;
@@ -150,16 +189,23 @@ describe("the clinic", () => {
 
   it("shows nothing without access", async () => {
     vi.mocked(getCurrentStore).mockResolvedValue(null);
-    for (const page of [ClinicPage, PricesPage, PricePage, PackagesPage]) {
+    for (const page of [
+      ClinicPage,
+      ProceduresPage,
+      ProcedurePage,
+      NewProcedurePage,
+      PackagesPage,
+    ]) {
       expect(await show(page)).toBe("");
     }
     expect(getClinicInfo).not.toHaveBeenCalled();
+    expect(getEditableCatalog).not.toHaveBeenCalled();
   });
 });
 
-describe("the prices", () => {
+describe("the list of procedures", () => {
   it("marks only the row that was just saved", async () => {
-    const html = await show(PricesPage, { search: { salvo: "p2" } });
+    const html = await show(ProceduresPage, { search: { salvo: "p2" } });
 
     const [first, second] = rows(html, "min");
     expect(text(first!)).toContain("R$ 180,00");
@@ -169,25 +215,148 @@ describe("the prices", () => {
     expect(second).toContain('href="/clinica/procedimentos/p2"');
   });
 
+  it("opens a new one from the title", async () => {
+    const html = await show(ProceduresPage);
+    expect(html).toMatch(
+      /<a [^>]*aria-label="Novo procedimento"[^>]*href="\/clinica\/procedimentos\/novo"/,
+    );
+    expect(html).not.toContain("Desativados");
+  });
+
+  it("puts the inactive ones at the end, apart", async () => {
+    withProcedure({ active: false });
+    const html = text(await show(ProceduresPage));
+
+    const [active, inactive] = html.split(/Desativados · /);
+    expect(active).toContain("Laser");
+    expect(active).not.toContain("Limpeza de pele");
+    expect(inactive).toMatch(/^1\|/);
+    expect(inactive).toMatch(/Limpeza de pele\|+Desativado · 60 min/);
+  });
+
   it("says what the agent does without prices", async () => {
-    vi.mocked(getClinicInfo).mockResolvedValue({ ...info, procedures: [] });
-    expect(text(await show(PricesPage))).toContain(
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [],
+    });
+    const html = await show(ProceduresPage);
+    expect(text(html)).toContain("Nenhum procedimento ainda");
+    expect(text(html)).toContain(
       "Sem preços, o agente chama a recepção quando perguntarem.",
+    );
+    expect(html.match(/procedimentos\/novo/g)).toHaveLength(1);
+  });
+
+  it("does not say that there is none when all are inactive", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [{ ...skin!, active: false }],
+    });
+    const html = text(await show(ProceduresPage));
+    expect(html).toContain("Nenhum procedimento ativo");
+    expect(html).toContain("Desativados · 1");
+  });
+
+  it("uses the words of the segment", async () => {
+    vi.mocked(getCurrentStore).mockResolvedValue({ ...store, segment: "vet" });
+    expect(await show(ProceduresPage)).toContain('aria-label="Novo serviço"');
+    expect(await show(NewProcedurePage)).not.toContain("procedimento.");
+  });
+});
+
+describe("the form of a procedure", () => {
+  const NOBODY = "Sem ninguém marcado, o agente não oferece horários";
+  const edit = () => show(ProcedurePage, { params: { id: "p1" } });
+  /** The state of the checkbox of someone. */
+  const isChecked = (html: string, id: string) =>
+    new RegExp(`<input[^>]*aria-labelledby="professionalIds-${id}-name"[^>]*>`)
+      .exec(html)![0]
+      .includes(` checked=""`);
+
+  it("starts with what is saved, and only with who is active", async () => {
+    const html = await edit();
+
+    expect(html).toContain('value="Limpeza de pele"');
+    expect(html).toContain('value="60"');
+    expect(html).toContain('value="R$ 180,00"');
+    expect(isChecked(html, "c")).toBe(true);
+    expect(isChecked(html, "j")).toBe(false);
+    expect(html).not.toContain("Beatriz");
+    expect(html).not.toContain(NOBODY);
+  });
+
+  it("starts empty for a new one, without the other actions", async () => {
+    const html = await show(NewProcedurePage);
+
+    expect(text(html)).toContain("Novo procedimento");
+    expect(html.match(/value=""/g)).toHaveLength(3);
+    expect(isChecked(html, "c")).toBe(false);
+    expect(html).toContain(NOBODY);
+    expect(html).not.toContain("Outras ações");
+    expect(html).not.toContain("Mudar a duração");
+  });
+
+  it("warns when only someone inactive does it", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      pairs: [
+        { procedureId: "p1", professionalId: "x", active: true, ...unused },
+      ],
+    });
+    expect(await edit()).toContain(NOBODY);
+  });
+
+  it.each([
+    [0, null],
+    [1, "1 agendamento futuro continua marcado."],
+    [3, "3 agendamentos futuros continuam marcados."],
+  ])("says what stays with %i future appointments", async (count, message) => {
+    const used = { futureAppointments: count, hasAppointments: count > 0 };
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [{ ...skin!, ...used }],
+      pairs: [
+        { procedureId: "p1", professionalId: "c", active: false, ...used },
+      ],
+    });
+    const html = await edit();
+
+    const [form, sheet] = html.split("<dialog");
+    expect(text(sheet!)).toContain("Desativar Limpeza de pele?");
+    for (const part of [form!, sheet!]) {
+      if (message) expect(text(part)).toContain(message);
+      else expect(part).not.toContain("continua");
+    }
+  });
+
+  it("locks the delete of one with appointments, and says why", async () => {
+    expect(await edit()).not.toContain("aria-disabled");
+    withProcedure({ hasAppointments: true });
+    const html = await edit();
+
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"(?!.*aria-disabled)/);
+    expect(html).not.toContain('disabled=""');
+    expect(text(html)).toContain(
+      "Tem agendamentos. Desative para parar de oferecer.",
     );
   });
 
-  it("edits the price and only shows the duration", async () => {
-    const html = await show(PricePage, { params: { id: "p1" } });
+  it("offers to bring back an inactive one", async () => {
+    withProcedure({ active: false, hasAppointments: true });
+    const html = text(await edit());
 
-    expect(html.match(/<input/g)).toHaveLength(1);
-    expect(html).toContain('value="R$ 180,00"');
-    expect(text(html)).toMatch(/60 min\|+Só leitura/);
+    expect(html).toContain(
+      "Desativado. O agente não oferece este procedimento.",
+    );
+    expect(html).toContain("Reativar procedimento");
+    expect(html).not.toContain("Desativar procedimento");
+    expect(html).not.toContain("Desative para");
   });
 
   it("goes back to the list when the procedure is gone", async () => {
-    await expect(show(PricePage, { params: { id: "old" } })).rejects.toThrow(
-      "redirect /clinica/procedimentos",
-    );
+    await expect(
+      show(ProcedurePage, { params: { id: "old" } }),
+    ).rejects.toThrow("redirect /clinica/procedimentos");
   });
 });
 

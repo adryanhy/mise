@@ -7,6 +7,8 @@ import {
   packageSchema,
   procedureSchema,
   professionalSchema,
+  toFieldErrors,
+  type FieldErrors,
 } from "@/lib/validation/panel";
 import {
   getScheduleSettings,
@@ -46,9 +48,6 @@ export async function getClinicInfo(userId: string): Promise<ClinicInfo> {
   return { clinic, hours, procedures, professionals, packages };
 }
 
-/** The first message of each field, under the name that the input has. */
-export type FieldErrors = Partial<Record<string, string>>;
-
 type Invalid = { ok: false; error: "INVALID"; fields: FieldErrors };
 type NotFound = { ok: false; error: "NOT_FOUND" };
 
@@ -71,13 +70,7 @@ function invalid(fields: FieldErrors): Invalid {
   return { ok: false, error: "INVALID", fields };
 }
 
-function refused({ issues }: z.ZodError): Invalid {
-  const fields: FieldErrors = {};
-  for (const { path, message } of issues) {
-    fields[String(path[0] ?? "form")] ??= message;
-  }
-  return invalid(fields);
-}
+const refused = (error: z.ZodError) => invalid(toFieldErrors(error));
 
 /** Null when every id is one of the store. */
 async function unknownProfessionals(

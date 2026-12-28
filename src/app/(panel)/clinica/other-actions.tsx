@@ -1,0 +1,241 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { FormError } from "@/components/form-error";
+import { Icon, type IconName } from "@/components/icon";
+import { Sheet } from "@/components/sheet";
+import { buttonClass } from "@/components/styles";
+import { useToast } from "@/components/toast";
+import type { Usage } from "@/server/clinic/catalog";
+import { groupClass, headingClass, rowClass } from "./list";
+import { futureText, Notice } from "./notice";
+
+type Action = "deactivate" | "reactivate" | "delete";
+type Result = { ok: true } | { ok: false; error: string };
+
+const DONE = {
+  deactivate: {
+    text: "Desativado. O agente parou de oferecer.",
+    icon: "check",
+  },
+  reactivate: { text: "Reativado. O agente volta a oferecer.", icon: "check" },
+  delete: { text: "Apagado.", icon: "check" },
+} as const;
+const FAILED = {
+  deactivate: "Não deu para desativar. Tente de novo.",
+  reactivate: "Não deu para reativar. Tente de novo.",
+  delete: "Não deu para apagar. Tente de novo.",
+};
+
+/** The end of a form that edits something that the agent offers. */
+export function OtherActions({
+  noun,
+  name,
+  item,
+  deletedToo,
+  listHref,
+  setActive,
+  remove,
+  onGone,
+}: {
+  /** Such as "procedimento". */
+  noun: string;
+  /** The saved one, not what is in the form. */
+  name: string;
+  item: { active: boolean } & Usage;
+  /** What else the delete takes away. */
+  deletedToo?: string | null;
+  listHref: string;
+  setActive: (active: boolean) => Promise<Result>;
+  remove: () => Promise<Result>;
+  /** Another screen deleted it. */
+  onGone: () => void;
+}) {
+  const router = useRouter();
+  const showToast = useToast();
+  const [question, setQuestion] = useState<"deactivate" | "delete">(
+    "deactivate",
+  );
+  const [isOpen, setIsOpen] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [failure, setFailure] = useState<Action | "used" | null>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const future = futureText(item.futureAppointments);
+  const isUsed = failure === "used";
+  const usedText = item.active
+    ? "Tem agendamentos. Desative para parar de oferecer."
+    : "Tem agendamentos. Não dá para apagar.";
+
+  // The button that was pressed loses the focus while it is disabled.
+  useEffect(() => {
+    if (failure) cancelButton.current?.focus();
+  }, [failure]);
+
+  function ask(about: typeof question) {
+    if (isBusy) return;
+    setFailure(null);
+    setQuestion(about);
+    setIsOpen(true);
+  }
+
+  async function run(action: Action) {
+    if (isBusy) return;
+    setIsBusy(true);
+    setFailure(null);
+    if (action !== "reactivate") setQuestion(action);
+    const result = await (
+      action === "delete" ? remove() : setActive(action === "reactivate")
+    ).catch(() => null);
+    setIsBusy(false);
+    if (result?.ok) {
+      setIsOpen(false);
+      showToast(DONE[action]);
+      if (action === "delete") router.replace(listHref);
+    } else if (result?.error === "NOT_FOUND") {
+      setIsOpen(false);
+      onGone();
+    } else {
+      setFailure(result?.error === "HAS_APPOINTMENTS" ? "used" : action);
+      // Esc can close the sheet before the answer: a failure opens it again.
+      setIsOpen(action !== "reactivate");
+    }
+  }
+
+  return (
+    <section aria-labelledby="other-actions">
+      <h2 id="other-actions" className={headingClass}>
+        Outras ações
+      </h2>
+      <div className={groupClass}>
+        {/* One button for both, so that the focus stays on it. */}
+        <ActionRow
+          icon={item.active ? "pause" : "retry"}
+          title={`${item.active ? "Desativar" : "Reativar"} ${noun}`}
+          detail={
+            item.active
+              ? "O agente para de oferecer. Dá para reativar."
+              : "O agente volta a oferecer."
+          }
+          hasDialog={item.active}
+          onPress={() => (item.active ? ask("deactivate") : run("reactivate"))}
+        />
+        <ActionRow
+          icon={item.hasAppointments ? "lock" : "trash"}
+          title={`Apagar ${noun}`}
+          detail={
+            item.hasAppointments
+              ? usedText
+              : "Some de vez. Não dá para desfazer."
+          }
+          isDanger
+          isLocked={item.hasAppointments}
+          hasDialog
+          onPress={() => ask("delete")}
+        />
+      </div>
+      <FormError>{failure === "reactivate" && FAILED.reactivate}</FormError>
+
+      <Sheet
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        title={`${question === "delete" ? "Apagar" : "Desativar"} ${name}?`}
+        initialFocus={cancelButton}
+      >
+        {!isUsed && (
+          <>
+            <p className="mt-2.5 text-[0.9375rem] text-muted">
+              {question === "delete"
+                ? "Some da lista e o agente para de oferecer. Não dá para desfazer."
+                : `O agente para de oferecer e de agendar ${name}. Dá para reativar depois.`}
+            </p>
+            {question === "delete"
+              ? deletedToo && (
+                  <Notice icon="document" className="mt-3.5">
+                    {deletedToo}
+                  </Notice>
+                )
+              : future && (
+                  <Notice icon="calendar" className="mt-3.5">
+                    {future}
+                  </Notice>
+                )}
+          </>
+        )}
+        <FormError>
+          {isUsed
+            ? usedText
+            : failure && failure !== "reactivate" && FAILED[failure]}
+        </FormError>
+        <div className="mt-4 grid gap-3">
+          {question === "delete" && !isUsed ? (
+            <button
+              type="button"
+              onClick={() => run("delete")}
+              disabled={isBusy}
+              className={buttonClass.danger}
+            >
+              {isBusy ? "Apagando…" : "Apagar"}
+            </button>
+          ) : (
+            item.active && (
+              <button
+                type="button"
+                onClick={() => run("deactivate")}
+                disabled={isBusy}
+                className={buttonClass.primary}
+              >
+                {isBusy ? "Desativando…" : "Desativar"}
+              </button>
+            )
+          )}
+          <button
+            ref={cancelButton}
+            type="button"
+            onClick={() => setIsOpen(false)}
+            disabled={isBusy}
+            className={buttonClass.soft}
+          >
+            Cancelar
+          </button>
+        </div>
+      </Sheet>
+    </section>
+  );
+}
+
+function ActionRow({
+  icon,
+  title,
+  detail,
+  isDanger = false,
+  isLocked = false,
+  hasDialog,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  isDanger?: boolean;
+  /** It stays in the order of the focus, so that everyone gets the reason. */
+  isLocked?: boolean;
+  hasDialog: boolean;
+  onPress: () => void;
+}) {
+  const color = isLocked ? "text-muted" : isDanger ? "text-miss-ink" : "";
+  return (
+    <button
+      type="button"
+      aria-disabled={isLocked || undefined}
+      aria-haspopup={hasDialog && !isLocked ? "dialog" : undefined}
+      onClick={isLocked ? undefined : onPress}
+      className={`${rowClass} ${isLocked ? "cursor-default" : ""}`}
+    >
+      <Icon name={icon} className={`size-5 ${color}`} />
+      <span className="min-w-0">
+        <span className={`block font-bold ${color}`}>{title}</span>
+        <span className="block text-cap text-muted">{detail}</span>
+      </span>
+    </button>
+  );
+}

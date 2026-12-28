@@ -19,6 +19,7 @@ export function Row({
   href,
   isReadOnly,
   isSaved = false,
+  isOff = false,
   leading,
 }: {
   title: string;
@@ -27,6 +28,8 @@ export function Row({
   href?: string;
   isReadOnly?: boolean;
   isSaved?: boolean;
+  /** The agent does not offer it. `detail` says so too. */
+  isOff?: boolean;
   leading?: ReactNode;
 }) {
   const content = (
@@ -34,7 +37,9 @@ export function Row({
       {leading}
       <span className="min-w-0 flex-1 basis-32">
         {/* The limit keeps a long word whole. */}
-        <span className="block text-[length:min(1rem,8vw)] font-bold">
+        <span
+          className={`block text-[length:min(1rem,8vw)] font-bold ${isOff ? "text-muted" : ""}`}
+        >
           {title}
         </span>
         {detail && (
@@ -64,5 +69,27 @@ export function Row({
         <div className={className}>{content}</div>
       )}
     </SavedRow>
+  );
+}
+
+/** The end of a list: what the agent does not offer now. */
+export function InactiveList({
+  count,
+  children,
+}: {
+  count: number;
+  children: ReactNode;
+}) {
+  if (!count) return null;
+  return (
+    <section aria-labelledby="inactive" className="mt-6">
+      <h2 id="inactive" className={headingClass}>
+        Desativados · {count}
+      </h2>
+      <ul className={groupClass}>{children}</ul>
+      <p className={noteClass}>
+        O agente não oferece estes. Abra para reativar ou apagar.
+      </p>
+    </section>
   );
 }

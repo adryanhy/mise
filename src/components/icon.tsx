@@ -54,11 +54,23 @@ const icons = {
       <path d="M12 11v5M12 8v.5" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
   logo: <path d="M5 6h14v9H11l-4 3v-3H5z" />,
   offline: (
     <>
       <path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0" />
       <path d="M12 19.5v.5M3 3l18 18" />
+    </>
+  ),
+  pause: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10 9v6M14 9v6" />
     </>
   ),
   person: (
@@ -81,6 +93,7 @@ const icons = {
       <path d="m16 16 4.5 4.5" />
     </>
   ),
+  trash: <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;
