@@ -114,14 +114,12 @@ export function ProcedureForm({
             </span>
           </div>
         </Field>
-        <div className="tabular-nums">
-          <PriceField
-            label="Preço"
-            value={price}
-            error={errors.price}
-            onChange={setPrice}
-          />
-        </div>
+        <PriceField
+          label="Preço"
+          value={price}
+          error={errors.price}
+          onChange={setPrice}
+        />
         <CheckGroup
           id="professionalIds"
           legend="Quem faz"
@@ -144,15 +142,16 @@ export function ProcedureForm({
             <OtherActions
               noun={noun}
               name={procedure.name}
-              texts={{
-                row: "O agente para de oferecer.",
-                deactivate: `O agente para de oferecer e de agendar ${procedure.name}.`,
-                delete: "Some da lista e o agente para de oferecer.",
+              usage={procedure}
+              activation={{
+                isActive: procedure.active,
+                set: (active) => setProcedureActive(procedure.id, active),
+                rowText: "O agente para de oferecer.",
+                text: `O agente para de oferecer e de agendar ${procedure.name}.`,
               }}
-              item={procedure}
+              deleteText="Some da lista e o agente para de oferecer."
               deletedToo={packagesText(procedure.packages)}
               listHref={LIST}
-              setActive={(active) => setProcedureActive(procedure.id, active)}
               remove={() => deleteProcedure(procedure.id)}
               onGone={onGone}
             />

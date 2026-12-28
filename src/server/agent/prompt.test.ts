@@ -46,6 +46,12 @@ it("has the appointment that waits for an answer, only when there is one", () =>
   expect(promptFor("estetica")).not.toContain("responder_confirmacao");
 });
 
+it("tells about packages, but does not sell or count them", () => {
+  expect(promptFor("estetica")).toContain(
+    "Você não vende pacote nem controla quantas sessões já foram usadas",
+  );
+});
+
 it("uses the words of the segment", () => {
   expect(promptFor("vet")).toContain("tutores");
   expect(promptFor("odonto")).toContain("pacientes");

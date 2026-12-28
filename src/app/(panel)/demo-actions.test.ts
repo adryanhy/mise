@@ -98,6 +98,9 @@ const cases: Record<
     args: 2,
   },
   deleteProfessional: { target: clinic.deleteProfessional, who: USER, args: 1 },
+  createPackage: { target: clinic.createPackage, who: USER, args: 1 },
+  updatePackage: { target: clinic.updatePackage, who: USER, args: 2 },
+  deletePackage: { target: clinic.deletePackage, who: USER, args: 1 },
   updateHours: { target: updateScheduleSettings, who: USER, args: 1 },
 };
 const all = Object.entries(cases).map(([name, item]) => ({

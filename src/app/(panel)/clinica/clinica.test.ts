@@ -5,6 +5,8 @@ import { getCurrentStore } from "@/server/auth";
 import { isPresenting } from "@/server/presentation";
 import { getClinicInfo, getEditableCatalog } from "../demo-actions";
 import { HoursEditor } from "./horarios/hours-editor";
+import PackagePage from "./pacotes/[id]/page";
+import NewPackagePage from "./pacotes/novo/page";
 import PackagesPage from "./pacotes/page";
 import ClinicPage from "./page";
 import ProcedurePage from "./procedimentos/[id]/page";
@@ -40,6 +42,9 @@ vi.mock("../demo-actions", () => ({
   updateProfessional: vi.fn(),
   setProfessionalActive: vi.fn(),
   deleteProfessional: vi.fn(),
+  createPackage: vi.fn(),
+  updatePackage: vi.fn(),
+  deletePackage: vi.fn(),
 }));
 vi.mock("../sign-out", () => ({ SignOut: () => "Sair" }));
 vi.mock("@/components/toast", () => ({ useToast: () => vi.fn() }));
@@ -163,7 +168,8 @@ describe("the clinic", () => {
     }
     expect(text(rows(html, "Profissionais")[0]!)).toMatch(/\|1\|/);
     expect(html).not.toContain("Dra. Camila");
-    expect(html).toContain("Pacotes (exemplo)");
+    expect(html).toContain("Pacotes");
+    expect(html).not.toContain("(exemplo)");
   });
 
   it.each([
@@ -489,11 +495,109 @@ describe("the form of a professional", () => {
   });
 });
 
-it("the packages never count used sessions", async () => {
-  const html = await show(PackagesPage);
-  expect(text(rows(html, "Pacote de laser")[0]!)).toMatch(
-    /Pacote de laser\|+6 sessões\|+R\$ 650,00/,
-  );
+const pack: Catalog["packages"][number] = {
+  id: "k",
+  procedureId: "p2",
+  name: "Pacote de laser",
+  sessionsTotal: 6,
+  priceCents: 65_000,
+  procedureName: "Laser",
+  procedureActive: true,
+};
+/** The catalog with one package, of a procedure that is active or not. */
+const withPackage = (active = true) =>
+  vi.mocked(getEditableCatalog).mockResolvedValue({
+    ...catalog,
+    procedures: [skin!, { ...laser!, active }],
+    packages: [{ ...pack, procedureActive: active }],
+  });
+
+describe("the list of packages", () => {
+  it("shows what the agent tells, and never counts used sessions", async () => {
+    withPackage();
+    const html = await show(PackagesPage);
+    const [row] = rows(html, "Pacote de laser");
+
+    expect(text(row!)).toMatch(
+      /Pacote de laser\|+Laser · 6 sessões\|+R\$ 650,00/,
+    );
+    expect(row).toContain('href="/clinica/pacotes/k"');
+    expect(html).toContain("Ele não vende nem controla as sessões.");
+    expect(html).not.toContain("Procedimento desativado");
+  });
+
+  it("warns that the agent does not tell the one of an inactive procedure", async () => {
+    withPackage(false);
+    expect(await show(PackagesPage)).toContain("Procedimento desativado");
+  });
+
+  it("explains the empty list, in the words of the segment", async () => {
+    vi.mocked(getCurrentStore).mockResolvedValue({ ...store, segment: "vet" });
+    const html = await show(PackagesPage);
+
+    expect(html).toContain("Nenhum plano ainda");
+    expect(html).toContain("informar preço e consultas.");
+    expect(html.match(/href="\/clinica\/pacotes\/novo"/g)).toHaveLength(1);
+  });
+});
+
+describe("the form of a package", () => {
+  const edit = (id = "k") => show(PackagePage, { params: { id } });
+
+  it("starts with what is saved, and compares with the single price", async () => {
+    withPackage();
+    const html = await edit();
+
+    expect(html).toContain('value="Pacote de laser"');
+    expect(html).toMatch(/<option value="p2" selected="">Laser<\/option>/);
+    expect(html).toContain('value="R$ 650,00"');
+    // 650 / 6 = 108.333
+    expect(text(html).replace(/\|/g, "")).toContain(
+      "R$ 108,33 por sessão · avulso R$ 1.350,00",
+    );
+  });
+
+  it("can always delete, and never deactivates", async () => {
+    withPackage();
+    const html = await edit();
+
+    expect(html).toContain("Apagar pacote");
+    expect(html).toContain("O agente para de informar este pacote. Não dá");
+    expect(html).not.toMatch(/Desativar|Reativar|já aconteceu|marcado/);
+  });
+
+  it("keeps an inactive procedure selected, but nobody can choose it", async () => {
+    withPackage(false);
+
+    expect(await edit()).toMatch(
+      /<option value="p2" disabled="" selected="">Laser \(desativado\)/,
+    );
+    expect(await show(NewPackagePage)).not.toContain('value="p2"');
+  });
+
+  it("starts empty for a new one, without the other actions", async () => {
+    const html = await show(NewPackagePage);
+
+    expect(html).toContain("Escolha um procedimento");
+    expect(html).not.toContain("por sessão");
+    expect(html).not.toContain("Outras ações");
+  });
+
+  it("asks for a procedure first when none is active", async () => {
+    vi.mocked(getEditableCatalog).mockResolvedValue({
+      ...catalog,
+      procedures: [{ ...skin!, active: false }],
+    });
+    const html = await show(NewPackagePage);
+
+    expect(html).toContain("Nenhum procedimento ativo");
+    expect(html).toContain("Crie ou reative um procedimento primeiro.");
+    expect(html).toContain('aria-describedby="procedureId-hint"');
+  });
+
+  it("goes back to the list when the package is gone", async () => {
+    await expect(edit("old")).rejects.toThrow("redirect /clinica/pacotes");
+  });
 });
 
 describe("the hours", () => {

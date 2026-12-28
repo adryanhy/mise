@@ -28,15 +28,17 @@ const FAILED = {
   delete: "Não deu para apagar. Tente de novo.",
 };
 
+const UNUSED: Usage = { futureAppointments: 0, hasAppointments: false };
+
 /** The end of a form that edits something that the agent offers. */
 export function OtherActions({
   noun,
   name,
-  texts,
-  item,
+  usage = UNUSED,
+  activation,
+  deleteText,
   deletedToo,
   listHref,
-  setActive,
   remove,
   onGone,
   onInvalid,
@@ -45,13 +47,20 @@ export function OtherActions({
   noun: string;
   /** The saved one, not what is in the form. */
   name: string;
-  /** What the agent stops doing. */
-  texts: { row: string; deactivate: string; delete: string };
-  item: { active: boolean } & Usage;
+  /** Without it, no appointment ever points to the item. */
+  usage?: Usage;
+  /** Without it, the item can only be deleted. */
+  activation?: {
+    isActive: boolean;
+    set: (active: boolean) => Promise<Result>;
+    /** What the agent stops doing: in the row, and before it happens. */
+    rowText: string;
+    text: string;
+  };
+  deleteText: string;
   /** What else the delete takes away. */
   deletedToo?: string | null;
   listHref: string;
-  setActive: (active: boolean) => Promise<Result>;
   remove: () => Promise<Result>;
   /** Another screen deleted it. */
   onGone: () => void;
@@ -61,15 +70,16 @@ export function OtherActions({
   const router = useRouter();
   const showToast = useToast();
   const [question, setQuestion] = useState<"deactivate" | "delete">(
-    "deactivate",
+    activation ? "deactivate" : "delete",
   );
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [failure, setFailure] = useState<Action | "used" | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const future = futureText(item.futureAppointments);
+  const future = futureText(usage.futureAppointments);
   const isUsed = failure === "used";
-  const usedText = item.active
+  const isActive = activation?.isActive;
+  const usedText = isActive
     ? "Tem agendamentos. Desative para parar de oferecer."
     : "Tem agendamentos. Não dá para apagar.";
 
@@ -91,7 +101,7 @@ export function OtherActions({
     setFailure(null);
     if (action !== "reactivate") setQuestion(action);
     const result = await (
-      action === "delete" ? remove() : setActive(action === "reactivate")
+      action === "delete" ? remove() : activation!.set(action === "reactivate")
     ).catch(() => null);
     setIsBusy(false);
     if (result?.ok) {
@@ -118,27 +128,29 @@ export function OtherActions({
       </h2>
       <div className={groupClass}>
         {/* One button for both, so that the focus stays on it. */}
+        {activation && (
+          <ActionRow
+            icon={isActive ? "pause" : "retry"}
+            title={`${isActive ? "Desativar" : "Reativar"} ${noun}`}
+            detail={
+              isActive
+                ? `${activation.rowText} Dá para reativar.`
+                : "O agente volta a oferecer."
+            }
+            hasDialog={isActive ?? false}
+            onPress={() => (isActive ? ask("deactivate") : run("reactivate"))}
+          />
+        )}
         <ActionRow
-          icon={item.active ? "pause" : "retry"}
-          title={`${item.active ? "Desativar" : "Reativar"} ${noun}`}
-          detail={
-            item.active
-              ? `${texts.row} Dá para reativar.`
-              : "O agente volta a oferecer."
-          }
-          hasDialog={item.active}
-          onPress={() => (item.active ? ask("deactivate") : run("reactivate"))}
-        />
-        <ActionRow
-          icon={item.hasAppointments ? "lock" : "trash"}
+          icon={usage.hasAppointments ? "lock" : "trash"}
           title={`Apagar ${noun}`}
           detail={
-            item.hasAppointments
+            usage.hasAppointments
               ? usedText
               : "Some de vez. Não dá para desfazer."
           }
           isDanger
-          isLocked={item.hasAppointments}
+          isLocked={usage.hasAppointments}
           hasDialog
           onPress={() => ask("delete")}
         />
@@ -155,8 +167,8 @@ export function OtherActions({
           <>
             <p className="mt-2.5 text-[0.9375rem] text-muted">
               {question === "delete"
-                ? `${texts.delete} Não dá para desfazer.`
-                : `${texts.deactivate} Dá para reativar depois.`}
+                ? `${deleteText} Não dá para desfazer.`
+                : `${activation?.text} Dá para reativar depois.`}
             </p>
             {question === "delete"
               ? deletedToo && (
@@ -187,7 +199,7 @@ export function OtherActions({
               {isBusy ? "Apagando…" : "Apagar"}
             </button>
           ) : (
-            item.active && (
+            isActive && (
               <button
                 type="button"
                 onClick={() => run("deactivate")}
