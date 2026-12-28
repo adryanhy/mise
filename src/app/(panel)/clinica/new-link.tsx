@@ -18,7 +18,10 @@ export function NewLink({
       href={href}
       aria-label={label}
       className={
-        isSmall ? `ml-3 gap-1.5 ${buttonClass.small}` : buttonClass.primary
+        isSmall
+          ? `ml-3 gap-1.5 ${buttonClass.small}`
+          : // At 200%, the icon goes above a word as long as "profissional".
+            `flex-wrap px-[16px]! ${buttonClass.primary}`
       }
     >
       <Icon name="plus" className={isSmall ? "size-4" : "size-4.5"} />

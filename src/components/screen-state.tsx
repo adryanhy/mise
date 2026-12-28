@@ -23,15 +23,17 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-16 text-center">
+    <div className="mx-auto flex max-w-sm flex-col items-center px-[16px] py-16 text-center">
       <div
         className={`mb-4 grid size-16 place-items-center rounded-full ${tones[tone]}`}
       >
         <Icon name={icon} className="size-7" />
       </div>
-      <h2 className={subtitleClass}>{title}</h2>
+      <h2 className={`${subtitleClass} text-[length:min(1.625rem,12vw)]!`}>
+        {title}
+      </h2>
       {text && <p className="mt-2 text-[0.9375rem] text-muted">{text}</p>}
-      {action && <div className="mt-5 grid w-full">{action}</div>}
+      {action && <div className="mt-5 grid w-full grid-cols-1">{action}</div>}
     </div>
   );
 }
