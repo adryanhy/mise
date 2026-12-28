@@ -569,9 +569,14 @@ describe("the form of a package", () => {
   it("keeps an inactive procedure selected, but nobody can choose it", async () => {
     withPackage(false);
 
-    expect(await edit()).toMatch(
-      /<option value="p2" disabled="" selected="">Laser \(desativado\)/,
+    const html = await edit();
+    expect(html).toMatch(
+      /<option value="p2" disabled="" selected="">Laser · desativado/,
     );
+    expect(html).toContain(
+      "Procedimento desativado. O agente não informa este pacote.",
+    );
+    expect(html).toContain('aria-describedby="procedureId-hint"');
     expect(await show(NewPackagePage)).not.toContain('value="p2"');
   });
 

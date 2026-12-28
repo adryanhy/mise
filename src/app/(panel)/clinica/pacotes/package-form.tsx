@@ -46,7 +46,13 @@ export function PackageForm({
     sessionsTotal: sessions ? Number(sessions) : NaN,
     price,
   };
-  const single = procedures.find(({ id }) => id === procedureId)?.priceCents;
+  const chosen = procedures.find(({ id }) => id === procedureId);
+  const procedureHint =
+    chosen && !chosen.active
+      ? `${capitalize(terms.procedure)} desativado. O agente não informa este ${terms.noun}.`
+      : hasActive
+        ? undefined
+        : `Crie ou reative um ${terms.procedure} primeiro.`;
   const total = priceSchema.safeParse(price);
   const count = packageSchema.shape.sessionsTotal.safeParse(
     values.sessionsTotal,
@@ -79,20 +85,16 @@ export function PackageForm({
         <Field
           id="procedureId"
           label={capitalize(terms.procedure)}
-          hint={
-            hasActive
-              ? undefined
-              : `Crie ou reative um ${terms.procedure} primeiro.`
-          }
+          hint={procedureHint}
           error={errors.procedureId}
         >
           <div className="relative">
             <select
               {...inputProps("procedureId", {
-                hint: !hasActive,
+                hint: !!procedureHint,
                 error: errors.procedureId,
               })}
-              className={`${inputClass} appearance-none truncate pr-10 aria-disabled:text-muted`}
+              className={`${inputClass} appearance-none py-3 pr-10 whitespace-normal aria-disabled:text-muted`}
               // Not `disabled`: the focus must reach it when it has an error.
               aria-disabled={!hasActive || undefined}
               value={procedureId}
@@ -112,7 +114,7 @@ export function PackageForm({
                   disabled={!procedure.active}
                 >
                   {procedure.name}
-                  {!procedure.active && " (desativado)"}
+                  {!procedure.active && " · desativado"}
                 </option>
               ))}
             </select>
@@ -154,7 +156,7 @@ export function PackageForm({
                 {priceText(Math.round(total.data / count.data))} por{" "}
                 {terms.session}
               </b>
-              {single !== undefined && ` · avulso ${priceText(single)}`}
+              {chosen && ` · avulso ${priceText(chosen.priceCents)}`}
             </p>
           )}
         </PriceField>

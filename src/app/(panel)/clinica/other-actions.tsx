@@ -74,6 +74,8 @@ export function OtherActions({
   );
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  // The state only changes in the next render: two quick taps would run twice.
+  const isRunning = useRef(false);
   const [failure, setFailure] = useState<Action | "used" | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const future = futureText(usage.futureAppointments);
@@ -96,13 +98,15 @@ export function OtherActions({
   }
 
   async function run(action: Action) {
-    if (isBusy) return;
+    if (isRunning.current) return;
+    isRunning.current = true;
     setIsBusy(true);
     setFailure(null);
     if (action !== "reactivate") setQuestion(action);
     const result = await (
       action === "delete" ? remove() : activation!.set(action === "reactivate")
     ).catch(() => null);
+    isRunning.current = false;
     setIsBusy(false);
     if (result?.ok) {
       setIsOpen(false);
