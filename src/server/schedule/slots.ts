@@ -62,7 +62,7 @@ export async function loadOffer(
       durationMin: true,
       store: { select: { slotStepMin: true } },
       professionals: {
-        where: { professionalId, professional: { active: true } },
+        where: { professionalId, active: true, professional: { active: true } },
         select: { professional: { select: { id: true, name: true } } },
         orderBy: [{ professional: { name: "asc" } }, { professionalId: "asc" }],
       },

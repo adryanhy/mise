@@ -345,73 +345,12 @@ describe("a store that is not a demo, straight in the database", () => {
     ["conversation", (tx) => tx.conversation.deleteMany()],
     ["appointment", (tx) => tx.appointment.deleteMany()],
     ["client", (tx) => tx.client.deleteMany()],
-    ["package", (tx) => tx.package.deleteMany()],
-    ["procedure_professional", (tx) => tx.procedureProfessional.deleteMany()],
-    ["procedure", (tx) => tx.procedure.deleteMany()],
-    ["professional", (tx) => tx.professional.deleteMany()],
   ])("keeps every %s", async (_table, remove) => {
     const before = await rowsOf(storeB.id);
 
     // The policy hides the rows from DELETE, so there is no error.
     expect(await asB(remove)).toEqual({ count: 0 });
     expect(await rowsOf(storeB.id)).toEqual(before);
-  });
-
-  it.each<[string, (tx: Tx) => Promise<unknown>]>([
-    [
-      "professional",
-      (tx) =>
-        tx.professional.create({
-          data: { storeId: storeB.id, name: "X", roleLabel: "X" },
-        }),
-    ],
-    [
-      "procedure",
-      (tx) =>
-        tx.procedure.create({
-          data: {
-            storeId: storeB.id,
-            name: "X",
-            durationMin: 30,
-            priceCents: 0,
-          },
-        }),
-    ],
-    [
-      "package",
-      async (tx) => {
-        const { id } = await tx.procedure.findFirstOrThrow();
-        return tx.package.create({
-          data: {
-            storeId: storeB.id,
-            procedureId: id,
-            name: "X",
-            sessionsTotal: 1,
-            priceCents: 0,
-          },
-        });
-      },
-    ],
-    [
-      "pair of procedure and professional",
-      async (tx) => {
-        const procedure = await tx.procedure.findFirstOrThrow({
-          where: { name: "Laser" },
-        });
-        const professional = await tx.professional.findFirstOrThrow({
-          where: { name: "Dra. Camila" },
-        });
-        return tx.procedureProfessional.create({
-          data: {
-            storeId: storeB.id,
-            procedureId: procedure.id,
-            professionalId: professional.id,
-          },
-        });
-      },
-    ],
-  ])("refuses a new %s", async (_name, create) => {
-    await expect(asB(create)).rejects.toThrow(/row-level security/);
   });
 
   it("cannot turn itself into a demo", async () => {

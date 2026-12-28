@@ -13,7 +13,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { businessInstant } from "@/lib/business-date";
 import { sendReminder } from "@/server/agent/reminder";
 import { runAgent } from "@/server/agent/run";
-import { getClinicInfo, updatePrice } from "@/server/clinic/edit";
+import { getClinicInfo, updateProcedure } from "@/server/clinic/edit";
 // eslint-disable-next-line no-restricted-imports -- closes the pool that withUserStore leaves open
 import { getDb } from "@/server/db";
 import { getClientView, sendAsClient } from "@/server/demo/client";
@@ -194,7 +194,7 @@ describe("every function", () => {
       () => markMissed(userId, id),
       () => sendReminder(userId, id),
       () => getClinicInfo(userId),
-      () => updatePrice(userId, id, "100"),
+      () => updateProcedure(userId, id, { price: "100" }),
     ];
     for (const call of calls) {
       await expect(call()).rejects.toThrow(StoreAccessError);
@@ -231,7 +231,7 @@ describe("every function", () => {
       await undoBooking(userId, appointmentId),
       await markMissed(userId, appointmentId, NOW),
       await sendReminder(userId, appointmentId, NOW),
-      await updatePrice(userId, procedureId, "1"),
+      await updateProcedure(userId, procedureId, { price: "1" }),
       await reserve(demo, {
         client: { id: (await clientOf("Beatriz Lima", other)).id },
       }),
@@ -262,7 +262,7 @@ describe("every function", () => {
         await sendAsReception(ana, id, "Oi"),
         await undoBooking(userId, id),
         await markMissed(userId, id),
-        await updatePrice(userId, id, "100"),
+        await updateProcedure(userId, id, { price: "100" }),
       ]) {
         expect(result).toEqual(NOT_FOUND);
       }
@@ -931,10 +931,9 @@ describe("the clinic", () => {
   it("changes only the price, and the agent already uses it", async () => {
     const { procedureId: id } = await offerOf();
     const before = await admin.procedure.findUniqueOrThrow({ where: { id } });
-    expect(await updatePrice(demo.userId, id, "R$ 175,50")).toEqual({
-      ok: true,
-      priceCents: 17_550,
-    });
+    expect(
+      await updateProcedure(demo.userId, id, { price: "R$ 175,50" }),
+    ).toEqual(OK);
     expect(await admin.procedure.findUniqueOrThrow({ where: { id } })).toEqual({
       ...before,
       priceCents: 17_550,
@@ -954,19 +953,13 @@ describe("the clinic", () => {
     );
   });
 
-  it.each(["0", "", "grátis", "100000,01", 150])(
+  it.each(["0", "", "grátis", "100000", 150])(
     "refuses the price %j",
     async (price) => {
       const { procedureId } = await offerOf();
-      expect(await updatePrice(demo.userId, procedureId, price)).toEqual(
-        INVALID,
-      );
+      expect(
+        await updateProcedure(demo.userId, procedureId, { price }),
+      ).toMatchObject(INVALID);
     },
   );
-
-  it("does not change a procedure that is not active", async () => {
-    const { procedureId: id } = await offerOf();
-    await admin.procedure.update({ where: { id }, data: { active: false } });
-    expect(await updatePrice(demo.userId, id, "100")).toEqual(NOT_FOUND);
-  });
 });

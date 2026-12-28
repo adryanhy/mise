@@ -78,10 +78,10 @@ A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunc
 | Ação                              | Resposta                                                 | Erros                                             |
 | --------------------------------- | -------------------------------------------------------- | ------------------------------------------------- |
 | `getClinicInfo()`                 | `{ clinic, hours, procedures, professionals, packages }` |                                                   |
-| `updatePrice(procedureId, price)` | `{ ok, priceCents }`                                     | `INVALID`, `NOT_FOUND`                            |
+| `updatePrice(procedureId, price)` | `{ ok }`                                                 | `INVALID` (com `fields`), `NOT_FOUND`             |
 | `updateHours(input)`              | `{ ok, scheduleUpdatedAt }`                              | em `reason`: `INVALID` (com `issues`), `CONFLICT` |
 
-- `price` é o texto digitado: "150", "150,00" ou "R$ 1.350,00". De R$ 0,01 a R$ 100.000,00. O atendente já usa o preço novo na próxima resposta.
+- `price` é o texto digitado: "150", "150,00" ou "R$ 1.350,00". De R$ 1,00 a R$ 99.999,99. O atendente já usa o preço novo na próxima resposta.
 - `updateHours` recebe `{ weekdays, scheduleUpdatedAt }`, os 7 dias a partir de domingo. `CONFLICT`: outra aba salvou antes.
 - Duração, equipe, endereço, pacotes e regras são só leitura.
 - Depois de salvar, `/clinica?salvo=horarios` e `/clinica/procedimentos?salvo=<id>` destacam a linha por 2 segundos.

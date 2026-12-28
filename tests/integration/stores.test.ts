@@ -120,7 +120,7 @@ describe("app_runtime role", () => {
     `;
 
     const grantee = "app_runtime";
-    // The demo reset deletes these, in the own store.
+    // In the own store. The first four, only in a demo.
     const deletes = [
       "appointment",
       "client",
@@ -179,18 +179,21 @@ describe("app_runtime role", () => {
           "INSERT",
           "name price_cents procedure_id sessions_total store_id",
         ],
+        ["package", "UPDATE", "name price_cents procedure_id sessions_total"],
         [
           "procedure",
           "INSERT",
           "active duration_min name price_cents store_id",
         ],
-        ["procedure", "UPDATE", "price_cents"],
+        ["procedure", "UPDATE", "active duration_min name price_cents"],
         [
           "procedure_professional",
           "INSERT",
-          "procedure_id professional_id store_id",
+          "active procedure_id professional_id store_id",
         ],
+        ["procedure_professional", "UPDATE", "active"],
         ["professional", "INSERT", "active name role_label store_id"],
+        ["professional", "UPDATE", "active name role_label"],
         [
           "store",
           "UPDATE",

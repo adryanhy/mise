@@ -101,6 +101,8 @@ model ProcedureProfessional {
   storeId        String        @map("store_id") @db.Uuid
   procedureId    String        @map("procedure_id") @db.Uuid
   professionalId String        @map("professional_id") @db.Uuid
+  /// False: does not do it anymore, but has appointments of it.
+  active         Boolean       @default(true)
   procedure      Procedure     @relation(fields: [storeId, procedureId], references: [storeId, id], onDelete: Restrict)
   professional   Professional  @relation(fields: [storeId, professionalId], references: [storeId, id], onDelete: Restrict)
   appointments   Appointment[]

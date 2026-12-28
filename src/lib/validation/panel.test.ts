@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressSchema,
+  packageSchema,
+  procedureSchema,
+  professionalSchema,
   authorNameSchema,
   clientSearchSchema,
   dateSchema,
@@ -110,15 +114,85 @@ describe("priceSchema", () => {
     ["150", 15_000],
     ["150,00", 15_000],
     ["R$ 1.350,00", 135_000],
-    ["100000", 10_000_000],
+    ["1", 100],
+    ["99999,99", 9_999_999],
   ])("reads %j", (text, cents) => {
     expect(priceSchema.parse(text)).toBe(cents);
   });
 
-  it.each(["", "0", "-1", "abc", "100000,01", "1e5", "9".repeat(31), 150])(
+  it.each(["", "0", "0,99", "-1", "abc", "100000", "1e5", "9".repeat(31), 150])(
     "refuses %j",
     (value) => {
       expect(priceSchema.safeParse(value).success).toBe(false);
     },
   );
+});
+
+describe("the catalog", () => {
+  const procedure = {
+    name: "Peeling",
+    durationMin: 60,
+    price: "150",
+    professionalIds: [id],
+  };
+  const professional = {
+    name: "Ana",
+    roleLabel: "Biomédica",
+    procedureIds: [id],
+  };
+  const pack = {
+    name: "Verão",
+    procedureId: id,
+    sessionsTotal: 10,
+    price: "900",
+  };
+  const address = {
+    addressLine: "Rua Exemplo, 1",
+    addressDistrict: "",
+    addressReference: "",
+  };
+
+  it.each([
+    [procedureSchema, procedure, { name: "é".repeat(60) }],
+    [procedureSchema, procedure, { durationMin: 5 }],
+    [procedureSchema, procedure, { durationMin: 45 }],
+    [procedureSchema, procedure, { durationMin: 480 }],
+    [procedureSchema, procedure, { professionalIds: [] }],
+    [professionalSchema, professional, { roleLabel: " " }],
+    [professionalSchema, professional, { roleLabel: "x".repeat(40) }],
+    [packageSchema, pack, { sessionsTotal: 2 }],
+    [packageSchema, pack, { sessionsTotal: 50 }],
+    [addressSchema, address, { addressLine: "x".repeat(120) }],
+    [addressSchema, address, { addressDistrict: "x".repeat(60) }],
+    [addressSchema, address, { addressReference: "x".repeat(120) }],
+  ])("accepts the limits (%#)", (schema, value, change) => {
+    expect(schema.safeParse({ ...value, ...change }).success).toBe(true);
+  });
+
+  it.each([
+    [procedureSchema, procedure, { name: "   " }],
+    [procedureSchema, procedure, { name: "x".repeat(61) }],
+    [procedureSchema, procedure, { name: "a\u200Bb" }],
+    [procedureSchema, procedure, { durationMin: 0 }],
+    [procedureSchema, procedure, { durationMin: 42 }],
+    [procedureSchema, procedure, { durationMin: 7.5 }],
+    [procedureSchema, procedure, { durationMin: 485 }],
+    [procedureSchema, procedure, { durationMin: "60" }],
+    [procedureSchema, procedure, { durationMin: NaN }],
+    [procedureSchema, procedure, { price: "0,99" }],
+    [professionalSchema, professional, { roleLabel: "x".repeat(41) }],
+    [packageSchema, pack, { sessionsTotal: 1 }],
+    [packageSchema, pack, { sessionsTotal: 2.5 }],
+    [packageSchema, pack, { sessionsTotal: 51 }],
+    [packageSchema, pack, { procedureId: "" }],
+    [addressSchema, address, { addressLine: "" }],
+    [addressSchema, address, { addressLine: "x".repeat(121) }],
+    [addressSchema, address, { addressDistrict: "x".repeat(61) }],
+    [addressSchema, address, { addressReference: "x".repeat(121) }],
+  ])("says in Portuguese what is wrong (%#)", (schema, value, change) => {
+    const { error } = schema.safeParse({ ...value, ...change });
+    const [field] = Object.keys(change);
+    const issue = error?.issues.find(({ path }) => path[0] === field);
+    expect(issue?.message).toMatch(/^(Use|Digite|Escolha|Remova) /);
+  });
 });

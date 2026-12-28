@@ -33,7 +33,14 @@ type Action = (...args: unknown[]) => Promise<unknown>;
  */
 const cases: Record<
   keyof typeof actions,
-  { target: unknown; who: unknown; args: number; fixed?: unknown[] }
+  {
+    target: unknown;
+    who: unknown;
+    args: number;
+    fixed?: unknown[];
+    /** What the function gets after `who`, when it is not `args`. */
+    gets?: unknown[];
+  }
 > = {
   resetDemo: { target: resetStore, who: USER, args: 0 },
   getDayAgenda: { target: agenda.getDayAgenda, who: USER, args: 1 },
@@ -70,7 +77,12 @@ const cases: Record<
     fixed: [undefined, "confirmation"],
   },
   getClinicInfo: { target: clinic.getClinicInfo, who: USER, args: 0 },
-  updatePrice: { target: clinic.updatePrice, who: USER, args: 2 },
+  updatePrice: {
+    target: clinic.updateProcedure,
+    who: USER,
+    args: 2,
+    gets: ["a", { price: "b" }],
+  },
   updateHours: { target: updateScheduleSettings, who: USER, args: 1 },
 };
 const all = Object.entries(cases).map(([name, item]) => ({
@@ -80,6 +92,7 @@ const all = Object.entries(cases).map(([name, item]) => ({
   who: item.who,
   args: ["a", "b"].slice(0, item.args),
   fixed: item.fixed ?? [],
+  gets: item.gets,
 }));
 
 beforeEach(() => {
@@ -104,12 +117,12 @@ describe("every action of the panel", () => {
 
   it.each(all)(
     "$name takes only its own values from the browser",
-    async ({ action, target, who, args, fixed }) => {
+    async ({ action, target, who, args, fixed, gets = args }) => {
       // A forged call can send any argument, also the clock of the functions.
       const forged = [...args, "forged", new Date(0), { id: "other-user" }];
 
       expect(await action(...forged)).toEqual({ ok: true });
-      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...args, ...fixed);
+      expect(target).toHaveBeenCalledExactlyOnceWith(who, ...gets, ...fixed);
     },
   );
 });
@@ -135,9 +148,10 @@ describe("the pages kept by Next.js", () => {
       reason: "CONFLICT",
     });
     expect(await actions.resetDemo()).toEqual({ ok: false, error: "FAILED" });
-    vi.mocked(clinic.updatePrice).mockResolvedValue({
+    vi.mocked(clinic.updateProcedure).mockResolvedValue({
       ok: false,
       error: "INVALID",
+      fields: {},
     });
     await actions.updatePrice("id", "");
     await actions.updateHours({ weekdays: [], scheduleUpdatedAt: "" });
