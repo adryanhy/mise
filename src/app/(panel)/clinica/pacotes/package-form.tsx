@@ -94,7 +94,8 @@ export function PackageForm({
                 hint: !!procedureHint,
                 error: errors.procedureId,
               })}
-              className={`${inputClass} appearance-none py-3 pr-10 whitespace-normal aria-disabled:text-muted`}
+              // In px, so that a long word still fits with large letters.
+              className={`${inputClass} appearance-none py-3 pr-[40px] pl-[14px] whitespace-normal aria-disabled:text-muted`}
               // Not `disabled`: the focus must reach it when it has an error.
               aria-disabled={!hasActive || undefined}
               value={procedureId}
@@ -120,7 +121,7 @@ export function PackageForm({
             </select>
             <Icon
               name="chevron"
-              className="pointer-events-none absolute top-1/2 right-3.5 size-4.5 -translate-y-1/2 rotate-90 text-muted"
+              className="pointer-events-none absolute top-1/2 right-[14px] size-[18px] -translate-y-1/2 rotate-90 text-muted"
             />
           </div>
         </Field>
