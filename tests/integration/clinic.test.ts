@@ -63,8 +63,8 @@ beforeAll(async () => {
   admin = createLocalAdminClient();
   for (const { id, userId, name } of [storeA, storeB]) {
     await admin.store.create({
-      // The catalog can only be created and deleted in a demo store. The tests
-      // of a normal store are in demo.test.ts.
+      // Only a demo store can delete everything. The tests of a normal store
+      // are in demo.test.ts and clinic-edit.test.ts.
       data: { id, name, isDemo: true, members: { create: { userId } } },
     });
   }
@@ -196,6 +196,15 @@ describe("isolation of the clinic tables", () => {
 
   it.each<[string, (tx: Tx) => Promise<{ count: number }>]>([
     ["procedure", (tx) => tx.procedure.updateMany({ data: { priceCents: 1 } })],
+    [
+      "professional",
+      (tx) => tx.professional.updateMany({ data: { name: "Outro" } }),
+    ],
+    [
+      "procedure_professional",
+      (tx) => tx.procedureProfessional.updateMany({ data: { active: false } }),
+    ],
+    ["package", (tx) => tx.package.updateMany({ data: { priceCents: 1 } })],
     [
       "appointment",
       (tx) => tx.appointment.updateMany({ data: { status: "confirmed" } }),
@@ -427,18 +436,6 @@ describe("isolation of the clinic tables", () => {
       (tx) => tx.message.updateMany({ data: { createdAt: at("08:00") } }),
     ],
     [
-      "change the name of a procedure",
-      (tx) => tx.procedure.updateMany({ data: { name: "Outro" } }),
-    ],
-    [
-      "change a package",
-      (tx) => tx.package.updateMany({ data: { priceCents: 1 } }),
-    ],
-    [
-      "change a professional",
-      (tx) => tx.professional.updateMany({ data: { name: "Outro" } }),
-    ],
-    [
       "change a client",
       (tx) => tx.client.updateMany({ data: { name: "Outro" } }),
     ],
@@ -571,11 +568,11 @@ describe("other constraints", () => {
       },
     });
 
-  it.each([10, 480])("accepts a duration of %i", async (durationMin) => {
+  it.each([5, 45, 480])("accepts a duration of %i", async (durationMin) => {
     await procedure({ durationMin });
   });
 
-  it.each([0, 5, 45, 490])("refuses a duration of %i", async (durationMin) => {
+  it.each([0, 4, 42, 485])("refuses a duration of %i", async (durationMin) => {
     await expect(procedure({ durationMin })).rejects.toThrow(
       "procedure_duration_min_range",
     );

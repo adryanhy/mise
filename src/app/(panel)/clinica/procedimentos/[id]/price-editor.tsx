@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { labelClass } from "@/components/styles";
 import { useToast } from "@/components/toast";
 import { formatCents, parseCents } from "@/lib/money";
-import { priceSchema } from "@/lib/validation/panel";
+import { PRICE_ERROR, priceSchema } from "@/lib/validation/panel";
 import type { Procedure } from "@/server/clinic/catalog";
 import { updatePrice } from "../../../demo-actions";
 import { Field, inputProps } from "../../../field";
@@ -22,10 +22,7 @@ export function PriceEditor({ procedure }: { procedure: Procedure }) {
   const [problem, setProblem] = useState<"price" | "save" | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const priceError =
-    problem === "price"
-      ? "Digite um preço de R$ 0,01 a R$ 100.000,00."
-      : undefined;
+  const priceError = problem === "price" ? PRICE_ERROR : undefined;
 
   function refusePrice() {
     setProblem("price");
