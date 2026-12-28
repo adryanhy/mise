@@ -11,11 +11,13 @@ export function Notice({
   className?: string;
   children: ReactNode;
 }) {
+  // The sizes in px do not grow with the text, so that at 200% a word like
+  // "agendamento" still fits in the sheet of a phone.
   return (
     <div
-      className={`flex items-start gap-2.5 rounded-item bg-pend-bg px-4 py-3.5 text-[0.9375rem] font-semibold text-pend-ink ${className}`}
+      className={`flex items-start gap-[10px] rounded-item bg-pend-bg px-[16px] py-3.5 text-[0.9375rem] font-semibold text-pend-ink ${className}`}
     >
-      <Icon name={icon} className="mt-0.5 size-4.5" />
+      <Icon name={icon} className="mt-0.5 size-[18px]" />
       <p className="min-w-0">{children}</p>
     </div>
   );
