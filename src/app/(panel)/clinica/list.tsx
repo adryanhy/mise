@@ -20,6 +20,7 @@ export function Row({
   isReadOnly,
   isSaved = false,
   isOff = false,
+  warning,
   leading,
 }: {
   title: string;
@@ -30,6 +31,8 @@ export function Row({
   isSaved?: boolean;
   /** The agent does not offer it. `detail` says so too. */
   isOff?: boolean;
+  /** After `detail`: something that the agent cannot use as it is. */
+  warning?: string | false;
   leading?: ReactNode;
 }) {
   const content = (
@@ -42,9 +45,13 @@ export function Row({
         >
           {title}
         </span>
-        {detail && (
+        {(detail || warning) && (
           <span className="block text-cap text-muted tabular-nums">
             {detail}
+            {detail && warning && " · "}
+            {warning && (
+              <span className="font-bold text-pend-ink">{warning}</span>
+            )}
           </span>
         )}
       </span>

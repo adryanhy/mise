@@ -89,6 +89,8 @@ const catalogNameSchema = line(60, "Digite o nome.");
 /** A field without a number, or with something else. */
 const NO_DURATION = "Digite a duração em minutos.";
 const DURATION_ERROR = "Use de 5 a 480 minutos, de 5 em 5.";
+/** For a professional who is active. */
+export const NO_PROCEDURE = "Marque pelo menos 1 procedimento.";
 export const NO_PACKAGE_PROCEDURE = "Escolha um procedimento.";
 const NO_SESSIONS = "Digite o número de sessões.";
 const SESSIONS_ERROR = "Use de 2 a 50 sessões.";

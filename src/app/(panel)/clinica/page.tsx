@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
 import { overtitleClass, titleClass } from "@/components/styles";
 import { ThemeChoice } from "@/components/theme-choice";
+import { capitalize } from "@/lib/capitalize";
 import { weekHours } from "@/lib/day-text";
 import { getEnv } from "@/lib/env";
-import { initials } from "@/lib/talk-text";
 import { getTerms } from "@/lib/terms";
 import { getCurrentStore } from "@/server/auth";
 import { isPresenting } from "@/server/presentation";
@@ -60,6 +60,11 @@ export default async function ClinicPage({
             value={String(procedures.length)}
           />
           <Row
+            href="/clinica/profissionais"
+            title={capitalize(t("profissionais"))}
+            value={String(professionals.length)}
+          />
+          <Row
             href="/clinica/pacotes"
             title={`${capitalize(t("pacote"))}s${isDemo ? " (exemplo)" : ""}`}
             value={String(packages.length)}
@@ -76,31 +81,6 @@ export default async function ClinicPage({
           recepção.
         </p>
       </section>
-
-      {professionals.length > 0 && (
-        <section aria-labelledby="team">
-          <h2 id="team" className={headingClass}>
-            Equipe
-          </h2>
-          <ul className={groupClass}>
-            {professionals.map(({ id, name, roleLabel }) => (
-              <Row
-                key={id}
-                title={name}
-                detail={roleLabel}
-                leading={
-                  <span
-                    aria-hidden="true"
-                    className="grid size-9 flex-none place-items-center rounded-full bg-bg text-cap font-extrabold"
-                  >
-                    {initials(name)}
-                  </span>
-                }
-              />
-            ))}
-          </ul>
-        </section>
-      )}
 
       <ThemeChoice />
 
@@ -148,5 +128,3 @@ export default async function ClinicPage({
     </div>
   );
 }
-
-const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);

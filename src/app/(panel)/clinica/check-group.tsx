@@ -35,7 +35,10 @@ export function CheckGroup({
 }) {
   return (
     <fieldset
-      className="min-w-0 wrap-break-word"
+      // Without a checkbox, the error has only the group to focus.
+      tabIndex={-1}
+      data-invalid={(error && options.length === 0) || undefined}
+      className="min-w-0 wrap-break-word outline-hidden"
       aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
     >
       <legend className={labelClass}>{legend}</legend>

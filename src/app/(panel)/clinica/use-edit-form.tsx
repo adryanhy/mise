@@ -27,7 +27,9 @@ export function useEditForm(listHref: string) {
 
   useEffect(() => {
     if (!problem || typeof problem !== "object") return;
-    ref.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    ref.current
+      ?.querySelector<HTMLElement>("[aria-invalid=true], [data-invalid]")
+      ?.focus();
   }, [problem]);
 
   /** `schema` is the same that the server uses. `id` is of an existing item. */
@@ -59,6 +61,7 @@ export function useEditForm(listHref: string) {
     save,
     /** For when another action of the screen finds out. */
     onGone: () => setProblem("gone"),
+    onInvalid: (fields: FieldErrors) => setProblem(fields),
     /** For `EditForm`. */
     form: {
       ref,

@@ -32,17 +32,21 @@ const FAILED = {
 export function OtherActions({
   noun,
   name,
+  texts,
   item,
   deletedToo,
   listHref,
   setActive,
   remove,
   onGone,
+  onInvalid,
 }: {
   /** Such as "procedimento". */
   noun: string;
   /** The saved one, not what is in the form. */
   name: string;
+  /** What the agent stops doing. */
+  texts: { row: string; deactivate: string; delete: string };
   item: { active: boolean } & Usage;
   /** What else the delete takes away. */
   deletedToo?: string | null;
@@ -51,6 +55,8 @@ export function OtherActions({
   remove: () => Promise<Result>;
   /** Another screen deleted it. */
   onGone: () => void;
+  /** The saved item misses something that an active one needs. */
+  onInvalid?: () => void;
 }) {
   const router = useRouter();
   const showToast = useToast();
@@ -95,6 +101,9 @@ export function OtherActions({
     } else if (result?.error === "NOT_FOUND") {
       setIsOpen(false);
       onGone();
+    } else if (result?.error === "INVALID" && onInvalid) {
+      setIsOpen(false);
+      onInvalid();
     } else {
       setFailure(result?.error === "HAS_APPOINTMENTS" ? "used" : action);
       // Esc can close the sheet before the answer: a failure opens it again.
@@ -114,7 +123,7 @@ export function OtherActions({
           title={`${item.active ? "Desativar" : "Reativar"} ${noun}`}
           detail={
             item.active
-              ? "O agente para de oferecer. Dá para reativar."
+              ? `${texts.row} Dá para reativar.`
               : "O agente volta a oferecer."
           }
           hasDialog={item.active}
@@ -146,8 +155,8 @@ export function OtherActions({
           <>
             <p className="mt-2.5 text-[0.9375rem] text-muted">
               {question === "delete"
-                ? "Some da lista e o agente para de oferecer. Não dá para desfazer."
-                : `O agente para de oferecer e de agendar ${name}. Dá para reativar depois.`}
+                ? `${texts.delete} Não dá para desfazer.`
+                : `${texts.deactivate} Dá para reativar depois.`}
             </p>
             {question === "delete"
               ? deletedToo && (

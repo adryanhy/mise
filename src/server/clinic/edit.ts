@@ -4,6 +4,7 @@ import {
   addressSchema,
   idSchema,
   NO_PACKAGE_PROCEDURE,
+  NO_PROCEDURE,
   packageSchema,
   procedureSchema,
   professionalSchema,
@@ -62,9 +63,7 @@ type Pair = { procedureId: string; professionalId: string };
 const OK = { ok: true } as const;
 const NOT_FOUND: NotFound = { ok: false, error: "NOT_FOUND" };
 const HAS_APPOINTMENTS = { ok: false, error: "HAS_APPOINTMENTS" } as const;
-const NO_PROCEDURE = invalid({
-  procedureIds: "Marque pelo menos 1 procedimento.",
-});
+const WITHOUT_PROCEDURE = invalid({ procedureIds: NO_PROCEDURE });
 
 function invalid(fields: FieldErrors): Invalid {
   return { ok: false, error: "INVALID", fields };
@@ -250,7 +249,7 @@ export async function createProfessional(
   const parsed = professionalSchema.safeParse(input);
   if (!parsed.success) return refused(parsed.error);
   const { procedureIds, ...data } = parsed.data;
-  if (!procedureIds.length) return NO_PROCEDURE;
+  if (!procedureIds.length) return WITHOUT_PROCEDURE;
 
   return withUserStore<CreateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
@@ -291,7 +290,7 @@ export async function updateProfessional(
       select: { active: true },
     });
     if (!current) return NOT_FOUND;
-    if (current.active && !procedureIds.length) return NO_PROCEDURE;
+    if (current.active && !procedureIds.length) return WITHOUT_PROCEDURE;
     const unknown = await unknownProcedures(tx, storeId, procedureIds);
     if (unknown) return unknown;
     await savePairs(
@@ -324,7 +323,7 @@ export async function setProfessionalActive(
       select: { procedures: { where: { active: true }, take: 1 } },
     });
     if (!current) return NOT_FOUND;
-    if (isActive.data && !current.procedures.length) return NO_PROCEDURE;
+    if (isActive.data && !current.procedures.length) return WITHOUT_PROCEDURE;
     await tx.professional.updateMany({
       where,
       data: { active: isActive.data },
