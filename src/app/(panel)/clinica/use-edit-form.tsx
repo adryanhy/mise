@@ -12,7 +12,8 @@ import { savedHref } from "./saved-row";
 type Result =
   | { ok: true; id?: string }
   | { ok: false; error: "INVALID"; fields: FieldErrors }
-  | { ok: false; error: "NOT_FOUND" };
+  | { ok: false; error: "NOT_FOUND" }
+  | { ok: false; error: "LIMIT"; max: number };
 
 /** Saves one item of the list `listHref`, and says what went wrong. */
 export function useEditForm(listHref: string) {
@@ -58,7 +59,9 @@ export function useEditForm(listHref: string) {
     setIsSaving(false);
     if (!result) setProblem("save");
     else if (result.error === "NOT_FOUND") setProblem("gone");
-    else setProblem(result.fields);
+    else if (result.error === "LIMIT") {
+      setProblem({ form: `Limite de ${result.max} itens atingido.` });
+    } else setProblem(result.fields);
   }
 
   return {

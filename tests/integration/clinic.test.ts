@@ -195,7 +195,10 @@ describe("isolation of the clinic tables", () => {
   });
 
   it.each<[string, (tx: Tx) => Promise<{ count: number }>]>([
-    ["procedure", (tx) => tx.procedure.updateMany({ data: { priceCents: 1 } })],
+    [
+      "procedure",
+      (tx) => tx.procedure.updateMany({ data: { priceCents: 100 } }),
+    ],
     [
       "professional",
       (tx) => tx.professional.updateMany({ data: { name: "Outro" } }),
@@ -204,7 +207,7 @@ describe("isolation of the clinic tables", () => {
       "procedure_professional",
       (tx) => tx.procedureProfessional.updateMany({ data: { active: false } }),
     ],
-    ["package", (tx) => tx.package.updateMany({ data: { priceCents: 1 } })],
+    ["package", (tx) => tx.package.updateMany({ data: { priceCents: 100 } })],
     [
       "appointment",
       (tx) => tx.appointment.updateMany({ data: { status: "confirmed" } }),
@@ -275,7 +278,7 @@ describe("isolation of the clinic tables", () => {
             storeId: storeB.id,
             name: "X",
             durationMin: 30,
-            priceCents: 0,
+            priceCents: 100,
           },
         }),
     ],
@@ -287,8 +290,8 @@ describe("isolation of the clinic tables", () => {
             storeId: storeB.id,
             procedureId: storeB.procedure,
             name: "X",
-            sessionsTotal: 1,
-            priceCents: 0,
+            sessionsTotal: 2,
+            priceCents: 100,
           },
         }),
     ],
@@ -362,8 +365,8 @@ describe("isolation of the clinic tables", () => {
             storeId: storeA.id,
             procedureId: storeB.procedure,
             name: "X",
-            sessionsTotal: 1,
-            priceCents: 0,
+            sessionsTotal: 2,
+            priceCents: 100,
           },
         }),
     ],
@@ -557,13 +560,17 @@ describe("appointment constraints", () => {
 });
 
 describe("other constraints", () => {
-  const procedure = (data: { durationMin?: number; priceCents?: number }) =>
+  const procedure = (data: {
+    name?: string;
+    durationMin?: number;
+    priceCents?: number;
+  }) =>
     admin.procedure.create({
       data: {
         storeId: storeA.id,
         name: "Outro",
         durationMin: 30,
-        priceCents: 0,
+        priceCents: 100,
         ...data,
       },
     });
@@ -578,10 +585,67 @@ describe("other constraints", () => {
     );
   });
 
-  it("refuses a negative price", async () => {
-    await expect(procedure({ priceCents: -1 })).rejects.toThrow(
-      "procedure_price_cents_range",
-    );
+  // Without the checks of the server: the same as its limits.
+  const inserts = {
+    professional: (data: object) =>
+      admin.professional.create({
+        data: { storeId: storeA.id, name: "Outro", roleLabel: "", ...data },
+      }),
+    procedure,
+    package: (data: object) =>
+      admin.package.create({
+        data: {
+          storeId: storeA.id,
+          name: "Outro",
+          procedureId: storeA.procedure,
+          sessionsTotal: 2,
+          priceCents: 100,
+          ...data,
+        },
+      }),
+  };
+
+  it.each<[keyof typeof inserts, object]>([
+    ["professional", { name: "é".repeat(60) }],
+    ["procedure", { name: "é".repeat(60), priceCents: 100 }],
+    ["procedure", { priceCents: 9_999_999 }],
+    ["package", { name: "é".repeat(60), sessionsTotal: 2, priceCents: 100 }],
+    ["package", { sessionsTotal: 50, priceCents: 9_999_999 }],
+  ])("accepts a %s with %j", async (table, data) => {
+    await inserts[table](data);
+  });
+
+  it.each<[keyof typeof inserts, object, string]>([
+    ["professional", { name: "x".repeat(61) }, "professional_name_length"],
+    ["professional", { name: "" }, "professional_name_length"],
+    ["procedure", { name: "x".repeat(61) }, "procedure_name_length"],
+    ["procedure", { priceCents: 99 }, "procedure_price_cents_range"],
+    ["procedure", { priceCents: 10_000_000 }, "procedure_price_cents_range"],
+    ["package", { name: "x".repeat(61) }, "package_name_length"],
+    ["package", { sessionsTotal: 1 }, "package_sessions_total_range"],
+    ["package", { sessionsTotal: 51 }, "package_sessions_total_range"],
+    ["package", { priceCents: 99 }, "package_price_cents_range"],
+    ["package", { priceCents: 10_000_000 }, "package_price_cents_range"],
+  ])("refuses a %s with %j", async (table, data, constraint) => {
+    await expect(inserts[table](data)).rejects.toThrow(constraint);
+  });
+
+  it("refuses a change out of the limits while the constraints are NOT VALID", async () => {
+    const constraints = await admin.$queryRaw<{ convalidated: boolean }[]>`
+      SELECT convalidated FROM pg_constraint
+      WHERE connamespace = 'app'::regnamespace AND conname IN (
+        'professional_name_length', 'procedure_name_length',
+        'procedure_price_cents_range', 'package_name_length',
+        'package_sessions_total_range', 'package_price_cents_range'
+      )
+    `;
+    expect(constraints).toEqual(Array(6).fill({ convalidated: false }));
+    await expect(
+      asA((tx) => tx.procedure.updateMany({ data: { priceCents: 99 } })),
+    ).rejects.toThrow("procedure_price_cents_range");
+    await expect(
+      asA((tx) => tx.package.updateMany({ data: { sessionsTotal: 51 } })),
+    ).rejects.toThrow("package_sessions_total_range");
   });
 
   it.each([

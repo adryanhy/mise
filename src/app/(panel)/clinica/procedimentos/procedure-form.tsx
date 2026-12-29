@@ -34,7 +34,7 @@ export function ProcedureForm({
   /** Who does it now, also someone inactive, who is not in the list. */
   doneBy: string[];
 }) {
-  const { form, errors, save, onGone } = useEditForm(LIST);
+  const { form, errors, save, onGone, onInvalid } = useEditForm(LIST);
   const [name, setName] = useState(procedure?.name ?? "");
   const [duration, setDuration] = useState(
     procedure ? String(procedure.durationMin) : "",
@@ -154,6 +154,7 @@ export function ProcedureForm({
               listHref={LIST}
               remove={() => deleteProcedure(procedure.id)}
               onGone={onGone}
+              onInvalid={onInvalid}
             />
           </>
         )}

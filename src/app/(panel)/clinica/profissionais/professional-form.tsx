@@ -140,10 +140,14 @@ export function ProfessionalForm({
             listHref={LIST}
             remove={() => deleteProfessional(professional.id)}
             onGone={onGone}
-            onInvalid={() =>
-              onInvalid({
-                procedureIds: `Marque pelo menos 1 ${procedureTerms.one} e salve antes de reativar.`,
-              })
+            onInvalid={(fields) =>
+              onInvalid(
+                fields.procedureIds
+                  ? {
+                      procedureIds: `Marque pelo menos 1 ${procedureTerms.one} e salve antes de reativar.`,
+                    }
+                  : fields,
+              )
             }
           />
         )}
