@@ -630,7 +630,16 @@ describe("other constraints", () => {
     await expect(inserts[table](data)).rejects.toThrow(constraint);
   });
 
-  it("refuses a change out of the limits by the application", async () => {
+  it("refuses a change out of the limits while the constraints are NOT VALID", async () => {
+    const constraints = await admin.$queryRaw<{ convalidated: boolean }[]>`
+      SELECT convalidated FROM pg_constraint
+      WHERE connamespace = 'app'::regnamespace AND conname IN (
+        'professional_name_length', 'procedure_name_length',
+        'procedure_price_cents_range', 'package_name_length',
+        'package_sessions_total_range', 'package_price_cents_range'
+      )
+    `;
+    expect(constraints).toEqual(Array(6).fill({ convalidated: false }));
     await expect(
       asA((tx) => tx.procedure.updateMany({ data: { priceCents: 99 } })),
     ).rejects.toThrow("procedure_price_cents_range");

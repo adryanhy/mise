@@ -131,6 +131,32 @@ Logo depois da publicação que trouxe a limpeza, faça as três primeiras confe
 
 A mesma limpeza roda quando alguém escreve como cliente na apresentação. A conversa em que a pessoa escreve continua, só sem as mensagens antigas. Com o job pausado, só essa limpeza acontece.
 
+## Limites do cadastro
+
+O banco recusa preço, nome e número de sessões fora dos limites em tudo o que for gravado. As linhas anteriores à regra não são conferidas. Uma linha antiga fora do limite continua lá, mas só aceita mudança que também corrija o valor.
+
+A conferência é opcional, no SQL Editor do Supabase:
+
+1. Veja se há linhas antigas fora do limite. Esta consulta só lê, e o esperado é `0` nas três colunas:
+
+   ```sql
+   SELECT
+     (SELECT count(*) FROM app.procedure WHERE price_cents NOT BETWEEN 100 AND 9999999 OR char_length(name) NOT BETWEEN 1 AND 60) AS procedimentos,
+     (SELECT count(*) FROM app.professional WHERE char_length(name) NOT BETWEEN 1 AND 60) AS profissionais,
+     (SELECT count(*) FROM app.package WHERE price_cents NOT BETWEEN 100 AND 9999999 OR sessions_total NOT BETWEEN 2 AND 50 OR char_length(name) NOT BETWEEN 1 AND 60) AS pacotes;
+   ```
+
+2. Se der `0` nas três, valide. Nenhum dado muda. Se der outro número, corrija antes essas linhas no painel:
+
+   ```sql
+   ALTER TABLE app.professional VALIDATE CONSTRAINT professional_name_length;
+   ALTER TABLE app.procedure VALIDATE CONSTRAINT procedure_name_length;
+   ALTER TABLE app.procedure VALIDATE CONSTRAINT procedure_price_cents_range;
+   ALTER TABLE app.package VALIDATE CONSTRAINT package_name_length;
+   ALTER TABLE app.package VALIDATE CONSTRAINT package_sessions_total_range;
+   ALTER TABLE app.package VALIDATE CONSTRAINT package_price_cents_range;
+   ```
+
 ## Publicar de novo
 
 - Todo merge na `main` publica sozinho.
