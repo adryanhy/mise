@@ -665,6 +665,195 @@ describe("the packages of a real store", () => {
   });
 });
 
+describe("the limits of a store", () => {
+  const REPEATED = {
+    ok: false,
+    error: "INVALID",
+    fields: { name: "Já existe um item com esse nome." },
+  };
+  /** Adds the missing rows, half of them inactive when the table has it. */
+  async function fill(
+    kind: "procedure" | "professional" | "package",
+    total: number,
+  ) {
+    const own = { storeId: real.id };
+    const procedureId = await procedureOf("Drenagem");
+    const names = (existing: number) =>
+      Array.from({ length: total - existing }, (_, index) => ({
+        ...own,
+        name: `Item ${index}`,
+      }));
+    if (kind === "package") {
+      await admin.package.createMany({
+        data: names(await admin.package.count({ where: own })).map((item) => ({
+          ...item,
+          procedureId,
+          sessionsTotal: 2,
+          priceCents: 100,
+        })),
+      });
+    } else if (kind === "procedure") {
+      await admin.procedure.createMany({
+        data: names(await admin.procedure.count({ where: own })).map(
+          (item, index) => ({
+            ...item,
+            durationMin: 30,
+            priceCents: 100,
+            active: index % 2 === 0,
+          }),
+        ),
+      });
+    } else {
+      await admin.professional.createMany({
+        data: names(await admin.professional.count({ where: own })).map(
+          (item, index) => ({
+            ...item,
+            roleLabel: "",
+            active: index % 2 === 0,
+          }),
+        ),
+      });
+    }
+  }
+  const create = {
+    procedure: (name: string) =>
+      createProcedure(userId, { ...peeling, name, professionalIds: [] }),
+    professional: async (name: string) =>
+      createProfessional(userId, {
+        name,
+        roleLabel: "",
+        procedureIds: [await procedureOf("Drenagem")],
+      }),
+    package: async (name: string) =>
+      createPackage(userId, {
+        name,
+        procedureId: await procedureOf("Drenagem"),
+        sessionsTotal: 2,
+        price: "10",
+      }),
+  };
+
+  it.each([
+    ["procedure", 100],
+    ["professional", 50],
+    ["package", 100],
+  ] as const)("refuse one %s more than %i", async (kind, max) => {
+    await fill(kind, max - 1);
+    // Two at the same time for the last place: only one gets it.
+    const results = await Promise.all([
+      create[kind]("Primeiro"),
+      create[kind]("Segundo"),
+    ]);
+    expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(results).toContainEqual({ ok: false, error: "LIMIT", max });
+
+    const before = await rowsOf(real.id);
+    expect(await create[kind]("Terceiro")).toEqual({
+      ok: false,
+      error: "LIMIT",
+      max,
+    });
+    expect(await rowsOf(real.id)).toEqual(before);
+  });
+
+  it("are of each store", async () => {
+    await fill("procedure", 100);
+    expect(
+      await createProcedure(other.userId, { ...peeling, professionalIds: [] }),
+    ).toMatchObject(OK);
+  });
+
+  it.each(["procedure", "professional", "package"] as const)(
+    "refuse a repeated name of a %s, also at the same time",
+    async (kind) => {
+      const results = await Promise.all([
+        create[kind]("Ação de Verão"),
+        create[kind]("  AÇÃO de verão "),
+      ]);
+      expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+      expect(results).toContainEqual(REPEATED);
+      // "%" and "_" are only characters.
+      expect(await create[kind]("Ação_de_Verão")).toMatchObject(OK);
+    },
+  );
+
+  it("let the same name in another store and in another part", async () => {
+    expect(await create.procedure("Verão")).toMatchObject(OK);
+    expect(await create.package("Verão")).toMatchObject(OK);
+    expect(await create.professional("Verão")).toMatchObject(OK);
+    expect(
+      await createProcedure(other.userId, {
+        ...peeling,
+        name: "Verão",
+        professionalIds: [],
+      }),
+    ).toMatchObject(OK);
+  });
+
+  it("refuse a repeated name in a change, and write nothing", async () => {
+    const drenagem = await procedureOf("Drenagem");
+    const juliana = await professionalOf("Juliana");
+    const [pack, nextPack] = await listPackages(userId);
+    const before = await rowsOf(real.id);
+
+    expect(
+      await updateProcedure(userId, drenagem, {
+        name: "LASER",
+        professionalIds: [],
+      }),
+    ).toEqual(REPEATED);
+    expect(
+      await updateProfessional(userId, juliana, {
+        name: "dra. camila",
+        roleLabel: "",
+        procedureIds: [drenagem],
+      }),
+    ).toEqual(REPEATED);
+    expect(
+      await updatePackage(userId, pack!.id, {
+        name: nextPack!.name.toUpperCase(),
+        procedureId: drenagem,
+        sessionsTotal: 2,
+        price: "10",
+      }),
+    ).toEqual(REPEATED);
+    expect(await rowsOf(real.id)).toEqual(before);
+
+    // Its own name, in another case, is not a repeated one.
+    expect(
+      await updateProcedure(userId, drenagem, { name: "DRENAGEM" }),
+    ).toEqual(OK);
+  });
+
+  it("free the name of an inactive one, that then cannot come back", async () => {
+    const drenagem = await procedureOf("Drenagem");
+    const juliana = await professionalOf("Juliana");
+    await setProcedureActive(userId, drenagem, false);
+    await setProfessionalActive(userId, juliana, false);
+    expect(await create.procedure("drenagem")).toMatchObject(OK);
+    expect(
+      await createProfessional(userId, {
+        name: "juliana",
+        roleLabel: "",
+        procedureIds: [await procedureOf("Laser")],
+      }),
+    ).toMatchObject(OK);
+
+    expect(await setProcedureActive(userId, drenagem, true)).toEqual(REPEATED);
+    expect(await setProfessionalActive(userId, juliana, true)).toEqual(
+      REPEATED,
+    );
+    // Still inactive, so it can be saved with the same name, or with another.
+    expect(
+      await updateProcedure(userId, drenagem, { name: "Drenagem" }),
+    ).toEqual(OK);
+    expect(
+      await updateProcedure(userId, drenagem, { name: "Drenagem antiga" }),
+    ).toEqual(OK);
+    expect(await setProcedureActive(userId, drenagem, true)).toEqual(OK);
+  });
+});
+
 describe("the catalog that the screens edit", () => {
   const readUsage = async (procedureId: string, professionalId: string) => {
     const catalog = await getEditableCatalog(userId, NOW);

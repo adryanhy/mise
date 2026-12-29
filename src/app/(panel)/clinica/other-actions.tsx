@@ -7,12 +7,13 @@ import { Icon, type IconName } from "@/components/icon";
 import { Sheet } from "@/components/sheet";
 import { buttonClass } from "@/components/styles";
 import { useToast } from "@/components/toast";
+import type { FieldErrors } from "@/lib/validation/panel";
 import type { Usage } from "@/server/clinic/catalog";
 import { groupClass, headingClass, rowClass } from "./list";
 import { futureText, Notice } from "./notice";
 
 type Action = "deactivate" | "reactivate" | "delete";
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true } | { ok: false; error: string; fields?: FieldErrors };
 
 const DONE = {
   deactivate: {
@@ -68,8 +69,8 @@ export function OtherActions({
   remove: () => Promise<Result>;
   /** Another screen deleted it. */
   onGone: () => void;
-  /** The saved item misses something that an active one needs. */
-  onInvalid?: () => void;
+  /** The saved item cannot be active as it is. */
+  onInvalid?: (fields: FieldErrors) => void;
 }) {
   const router = useRouter();
   const showToast = useToast();
@@ -125,7 +126,7 @@ export function OtherActions({
       onGone();
     } else if (result?.error === "INVALID" && onInvalid) {
       setIsOpen(false);
-      onInvalid();
+      onInvalid(result.fields ?? {});
     } else {
       setFailure(result?.error === "HAS_APPOINTMENTS" ? "used" : action);
       // Esc can close the sheet before the answer: a failure opens it again.

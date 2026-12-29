@@ -188,7 +188,7 @@ describe("resetStore", () => {
     });
 
     const where = { storeId: storeA.id };
-    await admin.procedure.updateMany({ where, data: { priceCents: 1 } });
+    await admin.procedure.updateMany({ where, data: { priceCents: 100 } });
     await admin.professional.updateMany({ where, data: { active: false } });
     await admin.appointment.updateMany({ where, data: { status: "missed" } });
     await admin.conversation.updateMany({

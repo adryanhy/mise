@@ -51,8 +51,10 @@ export async function getClinicInfo(userId: string): Promise<ClinicInfo> {
 
 type Invalid = { ok: false; error: "INVALID"; fields: FieldErrors };
 type NotFound = { ok: false; error: "NOT_FOUND" };
+/** The store already has `max` of them. */
+type Limit = { ok: false; error: "LIMIT"; max: number };
 
-export type CreateResult = { ok: true; id: string } | Invalid;
+export type CreateResult = { ok: true; id: string } | Invalid | Limit;
 export type UpdateResult = { ok: true } | Invalid | NotFound;
 /** With an appointment, past or future, it can only be deactivated. */
 export type DeleteResult =
@@ -64,12 +66,73 @@ const OK = { ok: true } as const;
 const NOT_FOUND: NotFound = { ok: false, error: "NOT_FOUND" };
 const HAS_APPOINTMENTS = { ok: false, error: "HAS_APPOINTMENTS" } as const;
 const WITHOUT_PROCEDURE = invalid({ procedureIds: NO_PROCEDURE });
+const REPEATED_NAME = invalid({ name: "Já existe um item com esse nome." });
 
 function invalid(fields: FieldErrors): Invalid {
   return { ok: false, error: "INVALID", fields };
 }
 
 const refused = (error: z.ZodError) => invalid(toFieldErrors(error));
+
+type Item = { id: string; name: string; active: boolean };
+
+/**
+ * Each part of the catalog: how many a store can have, counting the inactive
+ * ones, and what it has. Read them only after `lockStore`, so that two requests
+ * at the same time cannot pass the limit or repeat a name.
+ */
+const CATALOG = {
+  procedure: {
+    max: 100,
+    list: (tx: Tx, storeId: string): Promise<Item[]> =>
+      tx.procedure.findMany({
+        where: { storeId },
+        select: { id: true, name: true, active: true },
+      }),
+  },
+  professional: {
+    max: 50,
+    list: (tx: Tx, storeId: string): Promise<Item[]> =>
+      tx.professional.findMany({
+        where: { storeId },
+        select: { id: true, name: true, active: true },
+      }),
+  },
+  package: {
+    max: 100,
+    /** A package cannot be deactivated. */
+    list: async (tx: Tx, storeId: string): Promise<Item[]> => {
+      const items = await tx.package.findMany({
+        where: { storeId },
+        select: { id: true, name: true },
+      });
+      return items.map((item) => ({ ...item, active: true }));
+    },
+  },
+};
+
+const foldName = (name: string) =>
+  name.normalize("NFC").toLocaleLowerCase("pt-BR");
+
+/** True when an active item, other than `id`, has the name. */
+const isRepeated = (items: Item[], name: string, id?: string) =>
+  items.some(
+    (item) =>
+      item.active && item.id !== id && foldName(item.name) === foldName(name),
+  );
+
+/** Null when the store can have one more, with this name. */
+async function refusedNew(
+  tx: Tx,
+  storeId: string,
+  kind: keyof typeof CATALOG,
+  name: string,
+): Promise<Invalid | Limit | null> {
+  const { max, list } = CATALOG[kind];
+  const items = await list(tx, storeId);
+  if (items.length >= max) return { ok: false, error: "LIMIT", max };
+  return isRepeated(items, name) ? REPEATED_NAME : null;
+}
 
 /** Null when every id is one of the store. */
 async function unknownProfessionals(
@@ -140,8 +203,10 @@ export async function createProcedure(
 
   return withUserStore<CreateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
-    const unknown = await unknownProfessionals(tx, storeId, professionalIds);
-    if (unknown) return unknown;
+    const refusal =
+      (await refusedNew(tx, storeId, "procedure", data.name)) ??
+      (await unknownProfessionals(tx, storeId, professionalIds));
+    if (refusal) return refusal;
     const { id } = await tx.procedure.create({
       data: { storeId, ...data, priceCents: price },
       select: { id: true },
@@ -178,7 +243,12 @@ export async function updateProcedure(
   return withUserStore<UpdateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
     const where = { id, storeId };
-    if (!(await tx.procedure.count({ where }))) return NOT_FOUND;
+    const items = await CATALOG.procedure.list(tx, storeId);
+    const current = items.find((item) => item.id === id);
+    if (!current) return NOT_FOUND;
+    if (data.name && current.active && isRepeated(items, data.name, id)) {
+      return REPEATED_NAME;
+    }
     if (professionalIds) {
       const unknown = await unknownProfessionals(tx, storeId, professionalIds);
       if (unknown) return unknown;
@@ -200,7 +270,10 @@ export async function updateProcedure(
   });
 }
 
-/** Always possible. The appointments stay as they are. */
+/**
+ * Coming back needs a name that no active one has. Leaving is always possible.
+ * The appointments stay as they are.
+ */
 export async function setProcedureActive(
   userId: string,
   procedureId: unknown,
@@ -213,11 +286,17 @@ export async function setProcedureActive(
 
   return withUserStore<UpdateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
-    const { count } = await tx.procedure.updateMany({
+    const items = await CATALOG.procedure.list(tx, storeId);
+    const current = items.find((item) => item.id === id.data);
+    if (!current) return NOT_FOUND;
+    if (isActive.data && isRepeated(items, current.name, current.id)) {
+      return REPEATED_NAME;
+    }
+    await tx.procedure.updateMany({
       where: { id: id.data, storeId },
       data: { active: isActive.data },
     });
-    return count ? OK : NOT_FOUND;
+    return OK;
   });
 }
 
@@ -253,8 +332,10 @@ export async function createProfessional(
 
   return withUserStore<CreateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
-    const unknown = await unknownProcedures(tx, storeId, procedureIds);
-    if (unknown) return unknown;
+    const refusal =
+      (await refusedNew(tx, storeId, "professional", data.name)) ??
+      (await unknownProcedures(tx, storeId, procedureIds));
+    if (refusal) return refusal;
     const { id } = await tx.professional.create({
       data: { storeId, ...data },
       select: { id: true },
@@ -285,11 +366,12 @@ export async function updateProfessional(
   return withUserStore<UpdateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
     const where = { id, storeId };
-    const current = await tx.professional.findFirst({
-      where,
-      select: { active: true },
-    });
+    const items = await CATALOG.professional.list(tx, storeId);
+    const current = items.find((item) => item.id === id);
     if (!current) return NOT_FOUND;
+    if (current.active && isRepeated(items, data.name, id)) {
+      return REPEATED_NAME;
+    }
     if (current.active && !procedureIds.length) return WITHOUT_PROCEDURE;
     const unknown = await unknownProcedures(tx, storeId, procedureIds);
     if (unknown) return unknown;
@@ -304,7 +386,10 @@ export async function updateProfessional(
   });
 }
 
-/** Coming back needs a procedure. Leaving is always possible. */
+/**
+ * Coming back needs a procedure, and a name that no active one has. Leaving is
+ * always possible.
+ */
 export async function setProfessionalActive(
   userId: string,
   professionalId: unknown,
@@ -320,10 +405,17 @@ export async function setProfessionalActive(
     const where = { id: id.data, storeId };
     const current = await tx.professional.findFirst({
       where,
-      select: { procedures: { where: { active: true }, take: 1 } },
+      select: {
+        name: true,
+        procedures: { where: { active: true }, take: 1 },
+      },
     });
     if (!current) return NOT_FOUND;
-    if (isActive.data && !current.procedures.length) return WITHOUT_PROCEDURE;
+    if (isActive.data) {
+      if (!current.procedures.length) return WITHOUT_PROCEDURE;
+      const items = await CATALOG.professional.list(tx, storeId);
+      if (isRepeated(items, current.name, id.data)) return REPEATED_NAME;
+    }
     await tx.professional.updateMany({
       where,
       data: { active: isActive.data },
@@ -379,7 +471,9 @@ export async function createPackage(
 
   return withUserStore<CreateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
-    const refusal = await refusedProcedure(tx, storeId, data.procedureId);
+    const refusal =
+      (await refusedNew(tx, storeId, "package", data.name)) ??
+      (await refusedProcedure(tx, storeId, data.procedureId));
     if (refusal) return refusal;
     const { id } = await tx.package.create({
       data: { storeId, ...data, priceCents: price },
@@ -403,7 +497,9 @@ export async function updatePackage(
   return withUserStore<UpdateResult>(userId, async (tx, storeId) => {
     await lockStore(tx, storeId);
     const where = { id: id.data, storeId };
-    if (!(await tx.package.count({ where }))) return NOT_FOUND;
+    const items = await CATALOG.package.list(tx, storeId);
+    if (!items.some((item) => item.id === id.data)) return NOT_FOUND;
+    if (isRepeated(items, data.name, id.data)) return REPEATED_NAME;
     const refusal = await refusedProcedure(tx, storeId, data.procedureId);
     if (refusal) return refusal;
     await tx.package.updateMany({
