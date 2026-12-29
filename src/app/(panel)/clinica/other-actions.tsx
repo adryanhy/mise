@@ -16,7 +16,8 @@ type Result = { ok: true } | { ok: false; error: string };
 
 const DONE = {
   deactivate: {
-    text: "Desativado. O agente parou de oferecer.",
+    // The form shows "Desativado." too.
+    text: "O agente parou de oferecer.",
     icon: "check",
   },
   reactivate: { text: "Reativado. O agente volta a oferecer.", icon: "check" },
@@ -27,6 +28,9 @@ const FAILED = {
   reactivate: "Não deu para reativar. Tente de novo.",
   delete: "Não deu para apagar. Tente de novo.",
 };
+
+/** The second tap of a double tap comes before this. */
+const DOUBLE_TAP_MS = 600;
 
 const UNUSED: Usage = { futureAppointments: 0, hasAppointments: false };
 
@@ -76,6 +80,7 @@ export function OtherActions({
   const [isBusy, setIsBusy] = useState(false);
   // The state only changes in the next render: two quick taps would run twice.
   const isRunning = useRef(false);
+  const reactivatedAt = useRef(0);
   const [failure, setFailure] = useState<Action | "used" | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const future = futureText(usage.futureAppointments);
@@ -92,6 +97,8 @@ export function OtherActions({
 
   function ask(about: typeof question) {
     if (isBusy) return;
+    // "Reativar" becomes "Desativar" under the finger.
+    if (Date.now() - reactivatedAt.current < DOUBLE_TAP_MS) return;
     setFailure(null);
     setQuestion(about);
     setIsOpen(true);
@@ -109,6 +116,7 @@ export function OtherActions({
     isRunning.current = false;
     setIsBusy(false);
     if (result?.ok) {
+      if (action === "reactivate") reactivatedAt.current = Date.now();
       setIsOpen(false);
       showToast(DONE[action]);
       if (action === "delete") router.replace(listHref);
