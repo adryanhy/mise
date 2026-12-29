@@ -129,16 +129,15 @@ export function ProfessionalForm({
           <OtherActions
             noun={noun}
             name={professional.name}
-            texts={{
-              row: "O agente para de oferecer horários com ela ou ele.",
-              deactivate: `O agente para de oferecer horários com ${professional.name}.`,
-              delete: `Some da lista e o agente para de oferecer horários com ${professional.name}.`,
+            usage={professional}
+            activation={{
+              isActive,
+              set: (active) => setProfessionalActive(professional.id, active),
+              rowText: "O agente para de oferecer horários com ela ou ele.",
+              text: `O agente para de oferecer horários com ${professional.name}.`,
             }}
-            item={professional}
+            deleteText={`Some da lista e o agente para de oferecer horários com ${professional.name}.`}
             listHref={LIST}
-            setActive={(active) =>
-              setProfessionalActive(professional.id, active)
-            }
             remove={() => deleteProfessional(professional.id)}
             onGone={onGone}
             onInvalid={() =>

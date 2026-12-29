@@ -66,7 +66,7 @@ export default async function ClinicPage({
           />
           <Row
             href="/clinica/pacotes"
-            title={`${capitalize(t("pacote"))}s${isDemo ? " (exemplo)" : ""}`}
+            title={`${capitalize(t("pacote"))}s`}
             value={String(packages.length)}
           />
           <Row title="Endereço" detail={address || "Sem endereço"} isReadOnly />

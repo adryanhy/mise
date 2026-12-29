@@ -22,6 +22,8 @@ export function useEditForm(listHref: string) {
     null,
   );
   const [isSaving, setIsSaving] = useState(false);
+  // The state only changes in the next render: two quick taps would save twice.
+  const isBusy = useRef(false);
   const ref = useRef<HTMLFormElement>(null);
   const errors = problem && typeof problem === "object" ? problem : {};
 
@@ -39,8 +41,10 @@ export function useEditForm(listHref: string) {
     send: (input: Input) => Promise<Result>,
     id?: string,
   ) {
+    if (isBusy.current) return;
     const parsed = schema.safeParse(input);
     if (!parsed.success) return setProblem(toFieldErrors(parsed.error));
+    isBusy.current = true;
     setProblem(null);
     setIsSaving(true);
     const result = await send(input).catch(() => null);
@@ -50,6 +54,7 @@ export function useEditForm(listHref: string) {
       router.replace(savedHref(listHref, id ?? result.id ?? ""));
       return;
     }
+    isBusy.current = false;
     setIsSaving(false);
     if (!result) setProblem("save");
     else if (result.error === "NOT_FOUND") setProblem("gone");
