@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import type {
+  addressSchema,
   packageSchema,
   procedureSchema,
   professionalSchema,
@@ -193,6 +194,11 @@ export async function updatePackage(packageId: string, input: PackageInput) {
 export async function deletePackage(packageId: string) {
   const { id } = await requireUser();
   return shown(await clinic.deletePackage(id, packageId));
+}
+
+export async function updateAddress(input: z.input<typeof addressSchema>) {
+  const { id } = await requireUser();
+  return shown(await clinic.updateAddress(id, input));
 }
 
 export async function updateHours(input: {

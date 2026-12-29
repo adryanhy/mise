@@ -90,6 +90,7 @@ A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunc
 | `createPackage(input)`                          | `{ ok, id }`                                             | `INVALID` (com `fields`)                            |
 | `updatePackage(packageId, input)`               | `{ ok }`                                                 | `INVALID` (com `fields`), `NOT_FOUND`               |
 | `deletePackage(packageId)`                      | `{ ok }`                                                 | `NOT_FOUND`                                         |
+| `updateAddress(input)`                          | `{ ok }`                                                 | `INVALID` (com `fields`)                            |
 | `updateHours(input)`                            | `{ ok, scheduleUpdatedAt }`                              | em `reason`: `INVALID` (com `issues`), `CONFLICT`   |
 
 - `getClinicInfo` traz só o que está ativo. `getEditableCatalog` é para as telas de cadastro: traz também os desativados, quem faz o quê (`pairs`) e, em cada item, `hasAppointments` e `futureAppointments`.
@@ -98,8 +99,9 @@ A rota é `/api/demo/conversa`. Ela usa o login da sessão e responde JSON, nunc
 - Pacote: `{ name, procedureId, sessionsTotal, price }`, com 2 a 50 sessões. Só vale um procedimento ativo. Ninguém agenda um pacote: apagar sempre pode, e não existe desativar.
 - `price` é o texto digitado: "150", "150,00" ou "R$ 1.350,00". De R$ 1,00 a R$ 99.999,99. O atendente já usa o preço novo na próxima resposta.
 - `updateHours` recebe `{ weekdays, scheduleUpdatedAt }`, os 7 dias a partir de domingo. `CONFLICT`: outra aba salvou antes.
-- Endereço e regras são só leitura nas telas.
-- Depois de salvar, `/clinica?salvo=horarios` e `/clinica/procedimentos?salvo=<id>` destacam a linha por 2 segundos.
+- Endereço: `{ addressLine, addressDistrict, addressReference }`. Só a rua é obrigatória. O atendente já usa o novo na próxima resposta.
+- O telefone e as regras do atendente não têm tela para mudar.
+- Depois de salvar, `/clinica?salvo=horarios`, `/clinica?salvo=endereco` e `/clinica/procedimentos?salvo=<id>` destacam a linha por 2 segundos.
 
 ## Recomeçar
 
