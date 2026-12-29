@@ -5,6 +5,7 @@ import { getCurrentStore } from "@/server/auth";
 import { isPresenting } from "@/server/presentation";
 import { getClinicInfo, getEditableCatalog } from "../demo-actions";
 import { HoursEditor } from "./horarios/hours-editor";
+import AddressPage from "./endereco/page";
 import PackagePage from "./pacotes/[id]/page";
 import NewPackagePage from "./pacotes/novo/page";
 import PackagesPage from "./pacotes/page";
@@ -45,6 +46,7 @@ vi.mock("../demo-actions", () => ({
   createPackage: vi.fn(),
   updatePackage: vi.fn(),
   deletePackage: vi.fn(),
+  updateAddress: vi.fn(),
 }));
 vi.mock("../sign-out", () => ({ SignOut: () => "Sair" }));
 vi.mock("@/components/toast", () => ({ useToast: () => vi.fn() }));
@@ -162,10 +164,10 @@ describe("the clinic", () => {
       'href="/clinica/procedimentos"',
       'href="/clinica/profissionais"',
       'href="/clinica/pacotes"',
+      'href="/clinica/endereco"',
     ]);
-    for (const title of ["Rua Exemplo, 123 · Centro", "O que o agente não"]) {
-      expect(rows(html, title)[0]).toContain("Só leitura");
-    }
+    expect(rows(html, "Rua Exemplo, 123 · Centro")[0]).not.toContain("Só");
+    expect(rows(html, "O que o agente não")[0]).toContain("Só leitura");
     expect(text(rows(html, "Profissionais")[0]!)).toMatch(/\|1\|/);
     expect(html).not.toContain("Dra. Camila");
     expect(html).toContain("Pacotes");
@@ -602,6 +604,38 @@ describe("the form of a package", () => {
 
   it("goes back to the list when the package is gone", async () => {
     await expect(edit("old")).rejects.toThrow("redirect /clinica/pacotes");
+  });
+});
+
+describe("the address", () => {
+  it("starts with what is saved, and says what is optional", async () => {
+    const html = await show(AddressPage);
+
+    expect(html).toContain('value="Rua Exemplo, 123"');
+    expect(html).toContain('value="Centro"');
+    expect(html.match(/value=""/g)).toHaveLength(1);
+    expect(html).toContain('aria-describedby="addressDistrict-hint"');
+    expect(html).toContain("O agente usa este endereço quando perguntam");
+  });
+
+  it("marks the row that was just saved, also without a district", async () => {
+    vi.mocked(getClinicInfo).mockResolvedValue({
+      ...info,
+      clinic: { ...info.clinic, addressDistrict: null },
+    });
+    const html = await show(ClinicPage, { search: { salvo: "endereco" } });
+    const [row] = rows(html, "Endereço");
+
+    expect(row).toContain("bg-brand-soft");
+    expect(text(row!)).toMatch(/\|Rua Exemplo, 123\|/);
+  });
+
+  it("says that there is none", async () => {
+    vi.mocked(getClinicInfo).mockResolvedValue({
+      ...info,
+      clinic: { ...info.clinic, addressLine: null, addressDistrict: null },
+    });
+    expect(await show(ClinicPage)).toContain("Sem endereço");
   });
 });
 

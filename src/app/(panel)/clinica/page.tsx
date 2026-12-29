@@ -69,7 +69,12 @@ export default async function ClinicPage({
             title={`${capitalize(t("pacote"))}s`}
             value={String(packages.length)}
           />
-          <Row title="Endereço" detail={address || "Sem endereço"} isReadOnly />
+          <Row
+            href="/clinica/endereco"
+            title="Endereço"
+            detail={address || "Sem endereço"}
+            isSaved={salvo === "endereco"}
+          />
           <Row
             title="O que o agente não faz"
             detail="Saúde, remarcar e cancelar: com você"
